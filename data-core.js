@@ -16,11 +16,16 @@ window.IS_CORE = {
     ],
     planDaysDefault: 14,
     matching: {
-      minScore: 2,
-      highShare: 0.5,
-      alsoPossibleShare: 0.2,
+      strongScore: 2.5,
+      weakScore: 1.5,
+      leadRatio: 0.5,
+      alsoPossibleRatio: 0.5,
       maxQuestions: 3,
-      starterQuestions: ["q_location", "q_oily", "q_dry"]
+      keywordWeight: 1.5,
+      phraseCap: 6,
+      aiWeight: 5,
+      starterQuestions: ["q_area", "q_look"],
+      popularIds: ["1", "5", "19"]
     }
   },
   tags: [
@@ -54,6 +59,61 @@ window.IS_CORE = {
   ],
   questions: [
     {
+      id: "q_area",
+      text: "Where is your worry mostly?",
+      relevantTo: ["1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20"],
+      options: [
+        { label: "My face", add: {}, boost: { "group:Face": 1.5 } },
+        { label: "Skin or hair on my body or head", add: {}, boost: { "group:Skin and hair": 1.5 } },
+        { label: "My body shape, size or height", add: {}, boost: { "group:Body": 1.5 } }
+      ]
+    },
+    {
+      id: "q_look",
+      text: "What does it look or feel like?",
+      relevantTo: ["1","5","6","7","8","9","10","11","13","14","15"],
+      options: [
+        { label: "Spots or bumps", add: { red_bumps: 1 } },
+        { label: "Dark patches or marks", add: { flat_dark_marks: 1, dark_underarm_neck: 1 } },
+        { label: "Dry, rough or oily skin", add: { dry_flaky: 1, oily_shiny: 1 } },
+        { label: "Around my eyes or lips", add: { eyes_dark: 1, lips: 1 } },
+        { label: "Smell or sweating", add: { smell: 1 } },
+        { label: "Something else", add: {} }
+      ]
+    },
+    {
+      id: "q_eyes_or_lips",
+      text: "Which one bothers you more?",
+      relevantTo: ["8", "9"],
+      options: [
+        { label: "The skin under my eyes", add: { eyes_dark: 2 } },
+        { label: "My lips", add: { lips: 2 } }
+      ]
+    },
+    {
+      id: "q_belly_or_weight",
+      text: "Which sounds closest to you?",
+      relevantTo: ["2", "19", "18"],
+      options: [
+        { label: "My belly sticks out", add: { belly: 1 } },
+        { label: "I feel too big or heavy overall", add: { weight_worry: 1 } },
+        { label: "I feel too thin or cannot gain weight", add: { too_thin: 1 } },
+        { label: "None of these", add: {} }
+      ]
+    },
+    {
+      id: "q_height_changes",
+      text: "Which sounds closest to you?",
+      relevantTo: ["3", "20", "12", "17"],
+      options: [
+        { label: "I worry about my height", add: { height_worry: 1 } },
+        { label: "My body is changing (voice, chest, periods, body hair)", add: { puberty_changes: 1 } },
+        { label: "I have lines or streaks on my skin", add: { stretch_lines: 1 } },
+        { label: "My shoulders round forward or I slouch", add: { slouch: 1 } },
+        { label: "None of these", add: {} }
+      ]
+    },
+    {
       id: "q_dark_spots_type",
       text: "About the dark spots: are they tiny dots inside your pores, or flat patches where pimples used to be?",
       relevantTo: ["1", "5"],
@@ -79,8 +139,8 @@ window.IS_CORE = {
       relevantTo: ["10", "1", "11"],
       options: [
         { label: "Yes", add: { bumps_after_shaving: 2 } },
-        { label: "No", add: {} },
-        { label: "I do not shave", add: {} }
+        { label: "No", add: {}, sub: { "10": 2 } },
+        { label: "I do not shave", add: {}, sub: { "10": 2 } }
       ]
     },
     {
@@ -88,7 +148,7 @@ window.IS_CORE = {
       text: "Where is it mostly?",
       relevantTo: ["1", "11", "13", "16"],
       options: [
-        { label: "Face", add: {} },
+        { label: "Face", add: {}, boost: { "group:Face": 1 } },
         { label: "Back, chest or shoulders", add: { back_chest: 2 } },
         { label: "Underarms or neck", add: { dark_underarm_neck: 2 } },
         { label: "Hairline or scalp", add: { hairline_thin: 2 } }
@@ -100,7 +160,7 @@ window.IS_CORE = {
       relevantTo: ["6", "1"],
       options: [
         { label: "Yes", add: { oily_shiny: 2 } },
-        { label: "No", add: {} },
+        { label: "No", add: {}, sub: { "6": 2 } },
         { label: "Not sure", add: {} }
       ]
     },
@@ -110,7 +170,7 @@ window.IS_CORE = {
       relevantTo: ["7", "6"],
       options: [
         { label: "Yes", add: { dry_flaky: 2 } },
-        { label: "No", add: {} },
+        { label: "No", add: {}, sub: { "7": 2 } },
         { label: "Not sure", add: {} }
       ]
     },
@@ -129,7 +189,7 @@ window.IS_CORE = {
       relevantTo: ["15", "5", "4"],
       options: [
         { label: "Yes", add: { using_lightening: 2 } },
-        { label: "No", add: {} }
+        { label: "No", add: {}, sub: { "15": 2 } }
       ]
     },
     {
@@ -138,7 +198,7 @@ window.IS_CORE = {
       relevantTo: ["13"],
       options: [
         { label: "Yes", add: { dark_velvety: 2 } },
-        { label: "No", add: {} },
+        { label: "No", add: {}, sub: { "13": 1 } },
         { label: "Not sure", add: {} }
       ]
     },
@@ -148,7 +208,7 @@ window.IS_CORE = {
       relevantTo: ["16"],
       options: [
         { label: "Yes", add: { tight_styles: 2 } },
-        { label: "No", add: {} }
+        { label: "No", add: {}, sub: { "16": 1 } }
       ]
     },
     {
@@ -161,6 +221,36 @@ window.IS_CORE = {
         { label: "Not sure", add: {} }
       ]
     }
+  ],
+  // Extra words and phrases for matching, including Nigerian English and Pidgin. Format: [phrase, weight].
+  // Weight 3 to 4 = clear sign, 2 = fair sign, 1 to 1.5 = weak sign. Plurals and small typos are handled by the code.
+  phrases: {
+    "1": [["acne", 3], ["spot on face", 2], ["bump on face", 2.5], ["bump on forehead", 2.5], ["bump on cheek", 2.5], ["bump on chin", 2.5], ["red spot", 2], ["red bump", 2.5], ["break out", 2.5], ["boil", 2], ["rash on face", 1], ["face scatter", 1.5], ["whitehead", 3], ["blackhead", 3], ["pimple dey", 3], ["face full of spot", 2.5]],
+    "2": [["belle", 3], ["belly", 3], ["pot belly", 4], ["big stomach", 3.5], ["big belly", 3.5], ["fat stomach", 3.5], ["stomach too big", 3.5], ["tummy", 3], ["flat stomach", 2.5], ["belly stick out", 4], ["love handle", 3], ["lose belly", 3], ["bloated", 1.5], ["abs", 1.5], ["stomach", 2]],
+    "3": [["height", 3], ["short", 1.5], ["too short", 3], ["i am short", 3], ["shorter than", 3], ["tall", 1], ["grow taller", 4], ["not growing", 3], ["no grow", 2], ["no dey grow", 3.5], ["stop growing", 3], ["small for my age", 3.5], ["late bloomer", 3], ["shortest", 2.5], ["dey short", 3], ["taller than", 3.5], ["still grow", 3], ["will i grow", 3.5], ["5ft", 2.5]],
+    "4": [["puffy cheek", 4], ["chubby cheek", 4], ["round face", 4], ["fat face", 3.5], ["face fat", 3.5], ["big cheek", 3.5], ["cheek big", 3.5], ["cheek fat", 3.5], ["swollen face", 2.5], ["face swell", 3], ["face swollen", 2.5], ["moon face", 4], ["face too round", 4], ["full face", 2], ["face puffy", 3], ["puffy face", 3], ["face round", 3.5]],
+    "5": [["dark mark", 3.5], ["dark spot", 3.5], ["black spot", 3.5], ["black mark", 3.5], ["mark on face", 3], ["marks on face", 3], ["scar", 3.5], ["pimple mark", 4], ["uneven tone", 3.5], ["uneven skin", 3], ["blemish", 3], ["discolor", 2.5], ["changing color", 2], ["patchy", 2], ["hole on face", 3], ["pit", 2.5], ["mark remain", 3], ["leave mark", 3], ["spot remain", 3], ["hyperpigmentation", 4], ["after pimple", 3.5], ["pimple heal", 3.5], ["healed", 1.5], ["heal", 1.5]],
+    "6": [["oily", 4], ["greasy", 4], ["shiny", 3], ["shine", 3], ["face shine", 3.5], ["oil", 2.5], ["sebum", 3], ["oily face", 4], ["shine like oil", 4], ["forehead oily", 3.5], ["greasy forehead", 4]],
+    "7": [["dry", 2.5], ["rough", 3], ["not smooth", 3.5], ["flaky", 3.5], ["peel", 3], ["peeled", 3], ["ashy", 3.5], ["tight face", 2.5], ["harmattan", 2.5], ["skin peel", 3.5], ["skin dry", 3.5], ["scaly", 3], ["crack skin", 2], ["dull skin", 2], ["rough face", 3.5], ["rough skin", 3.5], ["skin rough", 3.5], ["no smooth", 3.5], ["not soft", 3], ["skin hard", 2]],
+    "8": [["dark circle", 4], ["eye bag", 4], ["under eye", 4], ["under my eye", 4], ["puffy eye", 4], ["tired eye", 3], ["panda", 4], ["swollen eye", 2.5], ["dark eye", 2.5], ["eye dey puff", 3.5], ["eye dey dark", 3.5], ["bag under", 3]],
+    "9": [["lip", 3.5], ["dark lip", 4], ["chapped", 3.5], ["crack lip", 4], ["cracked lip", 4], ["lip dey dry", 4], ["pink lip", 3], ["lip peel", 4], ["lip dey peel", 4], ["black lip", 4]],
+    "10": [["razor", 4], ["shave", 3.5], ["shaving", 3.5], ["ingrown", 4], ["beard bump", 4], ["after barb", 3.5], ["barb", 2], ["barber", 2], ["haircut bump", 4], ["bump after shave", 4.5], ["beard", 2], ["rash after shave", 4], ["bump on neck", 2.5]],
+    "11": [["back acne", 4.5], ["bacne", 4.5], ["spot on back", 4], ["pimple on back", 4.5], ["bump on back", 4], ["back", 1.5], ["chest", 2], ["shoulder", 2], ["spot on chest", 4], ["spot on body", 3], ["bump on body", 3], ["body acne", 4.5], ["pimple on body", 4], ["pimple on chest", 4.5], ["spot on shoulder", 4], ["pimple dey my back", 4.5]],
+    "12": [["stretch mark", 4.5], ["stretch line", 4.5], ["stripe", 2.5], ["streak", 2.5], ["line on skin", 3.5], ["white line", 3.5], ["line on thigh", 3.5], ["mark on thigh", 2.5], ["mark on hip", 2.5], ["line on hip", 3.5], ["tiger", 3.5], ["striae", 4], ["line on arm", 3], ["line on breast", 3.5], ["purple line", 3.5]],
+    "13": [["dark neck", 4.5], ["dark underarm", 4.5], ["dark armpit", 4.5], ["black neck", 4.5], ["black armpit", 4.5], ["black underarm", 4.5], ["neck dey black", 4.5], ["neck don black", 4.5], ["armpit dey black", 4.5], ["underarm", 2.5], ["armpit", 2], ["velvety", 3.5], ["dark knee", 3], ["dark elbow", 3], ["dark thigh", 2.5], ["dirty neck", 3.5], ["neck look dirty", 3.5], ["dark patch on neck", 4.5], ["armpit are black", 4.5]],
+    "14": [["smell", 3.5], ["odor", 3.5], ["stink", 3.5], ["sweat", 3.5], ["sweaty", 3.5], ["body dey smell", 4.5], ["armpit smell", 4.5], ["smelly", 3.5], ["bo", 2.5], ["perspire", 3.5], ["sweat a lot", 4], ["wet armpit", 3], ["body odor", 4.5], ["i dey sweat", 4]],
+    "15": [["bleach", 4], ["bleached", 4], ["lighten", 4], ["lightened", 4], ["whiten", 3.5], ["whitened", 3.5], ["toning", 4], ["skin lightening", 4.5], ["mix cream", 4], ["cream", 1.5], ["promixing", 4.5], ["hydroquinone", 4.5], ["steroid cream", 4], ["organic cream", 4], ["mercury", 4], ["want to be fair", 3.5], ["become fair", 3.5], ["fairer", 3], ["fair skin", 2], ["light skin", 2], ["be light", 2], ["cream spoil", 4], ["cream turned", 3.5], ["whitening cream", 4.5], ["lightening cream", 4.5]],
+    "16": [["edge", 4], ["hairline", 4], ["thinning", 3.5], ["hair break", 4], ["breakage", 4], ["bald", 3.5], ["balding", 3.5], ["hair loss", 4], ["lose hair", 4], ["losing hair", 4], ["hair fall", 4], ["hair dey fall", 4.5], ["hair dey comot", 4.5], ["edge don fall", 4.5], ["recede", 3.5], ["hair", 1.5], ["scalp", 1.5], ["traction", 4], ["alopecia", 4], ["hair no dey grow", 3.5], ["hair not growing", 3.5], ["edge gone", 4.5], ["lost my edge", 4.5], ["hair dey thin", 4]],
+    "17": [["posture", 4.5], ["slouch", 4.5], ["hunch", 4.5], ["bent back", 4.5], ["round shoulder", 4.5], ["back dey bend", 4.5], ["bend", 2], ["tech neck", 4], ["sit straight", 3.5], ["curved back", 3.5], ["stoop", 3.5], ["crooked back", 3.5], ["shoulder dey bend", 4.5], ["shoulder drop", 4], ["shoulder forward", 4], ["sit up straight", 4]],
+    "18": [["too thin", 4.5], ["skinny", 4.5], ["underweight", 4.5], ["lanky", 3.5], ["bony", 4.5], ["cannot gain weight", 5], ["cant gain weight", 5], ["no fit gain weight", 5], ["no gain weight", 4.5], ["look skinny", 4.5], ["too slim", 4], ["no flesh", 4], ["call me stick", 4.5], ["stick", 2], ["thin body", 4], ["no fit put on weight", 5], ["cant put on weight", 5], ["put on weight", 3.5], ["no matter how much i eat", 3.5], ["rib show", 4], ["ribs show", 4], ["no fit add weight", 5]],
+    "19": [["fat", 3], ["overweight", 4.5], ["weight", 2.5], ["feel big", 3.5], ["too big", 2], ["body shape", 3.5], ["body image", 3.5], ["hate my body", 4], ["chubby", 2.5], ["plus size", 2.5], ["lose weight", 3.5], ["weight loss", 3.5], ["slim", 2.5], ["dont like how i look", 3], ["ugly", 2], ["feel insecure", 2.5], ["body dey big", 3.5], ["my body big", 3.5], ["feel huge", 4], ["i am huge", 3.5], ["hate how i look", 3.5]],
+    "20": [["puberty", 4.5], ["voice crack", 4.5], ["voice breaking", 4.5], ["voice change", 4], ["period", 3.5], ["menstruation", 4], ["body hair", 3.5], ["pubic hair", 4], ["breast", 3.5], ["chest grow", 4.5], ["chest dey grow", 4.5], ["growing pain", 3.5], ["growth spurt", 2.5], ["body changing", 3.5], ["body dey change", 4], ["armpit hair", 3.5], ["wet dream", 4], ["start puberty", 4.5], ["hair on chest", 3.5], ["hair on chin", 3.5], ["hair on face", 3], ["facial hair", 3.5], ["first period", 4.5], ["hair under my arm", 3.5], ["hair under arm", 3.5], ["voice break", 4.5], ["chest paining", 2.5]]
+  },
+  // Worries this app does not cover. Used only when nothing else matches.
+  outOfScopePhrases: [
+    "nose", "nose shape", "wide nose", "big nose", "flat nose", "crooked nose", "nose too", "teeth", "tooth", "crooked teeth",
+    "ears", "ear", "eyebrows", "eyebrow", "nails", "toenail", "feet", "foot", "knees shape", "legs shape", "bow legs",
+    "bow leg", "longer leg", "leg", "breast size", "penis", "private part", "vagina", "dandruff"
   ],
   redFlagPhrases: [
     "cannot breathe",
@@ -219,7 +309,13 @@ window.IS_CORE = {
   messages: {
     redFlag: "What you describe can need medical care soon. Please see a doctor or go to a clinic. If you struggle to breathe or swallow, or swelling is spreading fast, go to the nearest hospital or call the emergency number now.",
     distress: "What you are feeling matters, and you do not have to carry it alone. Please talk to someone you trust, or reach a helpline today. If you might hurt yourself, call the emergency number or go to the nearest hospital now.",
-    noMatch: "I did not catch that yet. Pick an area below or tell me a bit more, such as where it is, what it looks like and how long you have had it."
+    noMatch: "I did not catch that yet. Tell me a bit more, such as where it is, what it looks like and how long you have had it.",
+    strong: "It sounds like",
+    weak: "I am not fully sure yet. These are the closest matches.",
+    none: "I could not tell what this is yet. These are some of the worries people ask about most.",
+    moreDetail: "A few more words help, such as where it is, what it looks like and how long you have had it.",
+    outOfScope: "I do not have information on that yet. I cover skin, hair and body worries such as pimples, dark marks, thinning edges, posture and weight. If it bothers you or hurts, a doctor or pharmacist can help.",
+    skip: "Skip this question"
   },
   nudges: [
     "Day {n} done. Skin changes slowly, so steady days matter.",

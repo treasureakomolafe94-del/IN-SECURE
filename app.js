@@ -10,6 +10,7 @@
     ]
   };
   window.IS_DATA = DATA;
+  if (window.IS_MATCH) window.IS_MATCH.init(DATA);
 
   function missingFiles() {
     var out = [];
@@ -19,6 +20,7 @@
     if (!coreOk) out.push('data-core.js');
     if (!Array.isArray(window.IS_CONCERNS_1) || !window.IS_CONCERNS_1.length) out.push('data-1.js');
     if (!Array.isArray(window.IS_CONCERNS_2) || !window.IS_CONCERNS_2.length) out.push('data-2.js');
+    if (!window.IS_MATCH) out.push('matcher.js');
     return out;
   }
 
@@ -335,7 +337,8 @@
   }
 
   /* ---------- Matching engine ---------- */
-  var match = { text: '', tags: {}, asked: [] };
+  var IS_MATCH = window.IS_MATCH;
+  var match = IS_MATCH ? IS_MATCH.newState('') : { text: '', tags: {}, asked: [] };
 
   function normalizeText(s) {
     return String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -347,7 +350,7 @@
     return (' ' + normText + ' ').indexOf(' ' + p + ' ') !== -1;
   }
 
-  // AI tagger. Resolves to {tags:{id:1|0.5}, redFlag, distress}, or null (fallback to local tagger).
+  // AI reader. Resolves to {tags, concerns, outOfScope, redFlag, distress}, or null (then local matching is used alone).
   function aiTags(text) {
     if (typeof fetch !== 'function') return Promise.resolve(null);
     text = String(text).slice(0, 600);
@@ -357,7 +360,7 @@
       timer = setTimeout(function () {
         if (ctrl) ctrl.abort();
         resolve(null);
-      }, 7000);
+      }, 9500);
     });
     var request = fetch('/api/understand', {
       method: 'POST',
@@ -368,14 +371,28 @@
       if (!r.ok) return null;
       return r.json();
     }).then(function (d) {
-      if (!d || d.fallback || !Array.isArray(d.tags)) return null;
-      var tags = {};
-      d.tags.forEach(function (t) {
-        if (!t || typeof t.id !== 'string') return;
-        var v = t.certainty === 'clear' ? 1 : t.certainty === 'unsure' ? 0.5 : 0;
-        if (v > 0) tags[t.id] = Math.max(tags[t.id] || 0, v);
-      });
-      return { tags: tags, redFlag: d.redFlag === true, distress: d.distress === true };
+      if (!d) return null;
+      if (d.fallback) {
+        // Helps you see why in the browser console (F12). It never includes what the person typed.
+        if (window.console && console.info) console.info('In Secure: AI not used (' + (d.reason || 'unknown') + '), using built-in matching.');
+        return null;
+      }
+      function toMap(list) {
+        var out = {};
+        (Array.isArray(list) ? list : []).forEach(function (t) {
+          if (!t || typeof t.id !== 'string') return;
+          var v = t.certainty === 'clear' ? 1 : 0.5;
+          out[t.id] = Math.max(out[t.id] || 0, v);
+        });
+        return out;
+      }
+      return {
+        tags: toMap(d.tags),
+        concerns: toMap(d.concerns),
+        outOfScope: d.outOfScope === true,
+        redFlag: d.redFlag === true,
+        distress: d.distress === true
+      };
     }).catch(function () { return null; });
     return Promise.race([request, timeout]).then(function (res) {
       clearTimeout(timer);
@@ -383,50 +400,13 @@
     });
   }
 
-  function localTags(text) {
-    var norm = normalizeText(text);
-    var out = {};
-    (DATA.tags || []).forEach(function (t) {
-      if (!t || !hasList(t.aliases)) return;
-      var found = t.aliases.some(function (a) { return hasPhrase(norm, a); });
-      if (found) out[t.id] = 1;
-    });
-    return out;
-  }
-
   function mergeTags(base, extra) {
     if (!extra) return base;
-    if (Array.isArray(extra)) {
-      extra.forEach(function (id) { base[id] = 1; });
-    } else if (typeof extra === 'object') {
-      Object.keys(extra).forEach(function (id) {
-        var v = Number(extra[id]);
-        if (v > 0) base[id] = Math.max(base[id] || 0, Math.min(v, 1));
-      });
-    }
-    return base;
-  }
-
-  function scoreConcerns(tags) {
-    var min = DATA.config.matching.minScore;
-    var list = [];
-    DATA.concerns.forEach(function (c) {
-      var w = c.tagWeights || {};
-      var gate = Object.keys(w).some(function (t) { return w[t] === 3 && tags[t] > 0; });
-      if (!gate) return;
-      var score = 0, base = 0;
-      Object.keys(tags).forEach(function (t) {
-        if (!w[t]) return;
-        score += w[t] * tags[t];
-        if (tags[t] > 0) base += w[t]; // unsure tags (0.5) still make a concern a candidate
-      });
-      if (base < min) return;
-      list.push({ concern: c, score: score });
+    Object.keys(extra).forEach(function (id) {
+      var v = Number(extra[id]);
+      if (v > 0) base[id] = Math.max(base[id] || 0, Math.min(v, 1));
     });
-    var total = list.reduce(function (s, x) { return s + x.score; }, 0);
-    list.forEach(function (x) { x.share = total ? x.score / total : 0; });
-    list.sort(function (a, b) { return b.score - a.score; });
-    return list;
+    return base;
   }
 
   function describeInput() {
@@ -487,7 +467,7 @@
   function showDistress() {
     var input = describeInput();
     if (input) input.value = '';
-    match = { text: '', tags: {}, asked: [] };
+    match = IS_MATCH.newState('');
     matchRoot().textContent = '';
 
     var root = document.getElementById('safety-root');
@@ -571,34 +551,37 @@
     onOk(text);
   }
 
-  function renderNoMatch() {
-    var card = el('section', 'card result-card');
-    if (hasText(DATA.messages && DATA.messages.noMatch)) card.appendChild(el('p', '', DATA.messages.noMatch));
-    var row = el('div', 'match-chips');
-    Array.prototype.forEach.call(document.querySelectorAll('#chips .chip'), function (chip) {
-      var b = el('button', 'btn btn-secondary', chip.textContent);
-      b.type = 'button';
-      b.addEventListener('click', function () {
-        if (chip.getAttribute('aria-pressed') !== 'true') chip.click();
-        document.getElementById('ask-grid').scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
-      });
-      row.appendChild(b);
-    });
-    card.appendChild(row);
-    placeInMatch(card);
+  function focusDescribe() {
+    var input = describeInput();
+    if (!input) return;
+    input.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    input.focus();
   }
 
-  function nextQuestion(top, second) {
-    var qs = DATA.questions || [];
-    function open(q) { return match.asked.indexOf(q.id) === -1 && hasList(q.relevantTo); }
-    var found = null;
-    if (second) {
-      found = qs.filter(function (q) {
-        return open(q) && q.relevantTo.indexOf(top.concern.id) !== -1 && q.relevantTo.indexOf(second.concern.id) !== -1;
-      })[0];
-      if (found) return found;
-    }
-    return qs.filter(function (q) { return open(q) && q.relevantTo.indexOf(top.concern.id) !== -1; })[0] || null;
+  // Small optional link. It is never the only way forward.
+  function browseLink() {
+    var p = el('p', 'center');
+    p.style.margin = '.9rem 0 0';
+    var a = el('a', 'link small', 'Browse all topics instead');
+    a.href = '#';
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      document.getElementById('ask-grid').scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    });
+    p.appendChild(a);
+    return p;
+  }
+
+  function renderOutOfScope() {
+    var card = el('section', 'card result-card');
+    card.appendChild(el('h2', '', 'Not covered yet'));
+    card.appendChild(el('p', '', (DATA.messages && DATA.messages.outOfScope) || ''));
+    var b = el('button', 'btn btn-secondary', 'Describe it differently');
+    b.type = 'button';
+    b.addEventListener('click', focusDescribe);
+    card.appendChild(b);
+    card.appendChild(browseLink());
+    placeInMatch(card);
   }
 
   function renderQuestion(q) {
@@ -609,21 +592,34 @@
       var b = el('button', 'btn btn-secondary', opt.label);
       b.type = 'button';
       b.addEventListener('click', function () {
-        var add = opt.add || {};
-        Object.keys(add).forEach(function (id) { if (Number(add[id]) > 0) match.tags[id] = 1; });
-        match.asked.push(q.id);
+        IS_MATCH.applyAnswer(match, q, opt);
         runMatch();
       });
       stack.appendChild(b);
     });
     card.appendChild(stack);
+    var p = el('p', 'center');
+    p.style.margin = '.9rem 0 0';
+    var skip = el('a', 'link small', (DATA.messages && DATA.messages.skip) || 'Skip this question');
+    skip.href = '#';
+    skip.addEventListener('click', function (e) {
+      e.preventDefault();
+      match.asked.push(q.id);
+      runMatch();
+    });
+    p.appendChild(skip);
+    card.appendChild(p);
     placeInMatch(card);
   }
 
+  // Always ends on a card. When the match is weak, it says so honestly and shows the closest ones.
   function renderMatchResult(ranked) {
-    var m = DATA.config.matching;
+    var msgs = DATA.messages || {};
+    var shaped = IS_MATCH.shape(ranked);
     var card = el('section', 'card result-card');
-    card.appendChild(el('h2', '', 'It sounds like'));
+    card.appendChild(el('h2', '', shaped.mode === 'strong' ? (msgs.strong || 'It sounds like') : (shaped.mode === 'weak' ? 'Closest matches' : 'Where to start')));
+    if (shaped.mode === 'weak' && hasText(msgs.weak)) card.appendChild(el('p', '', msgs.weak));
+    if (shaped.mode === 'none' && hasText(msgs.none)) card.appendChild(el('p', '', msgs.none));
 
     function row(label, item) {
       var r = el('div', 'match-row');
@@ -640,43 +636,29 @@
       card.appendChild(r);
     }
 
-    row('Most likely', ranked[0]);
-    ranked.slice(1, 3).forEach(function (item) {
-      if (item.share >= m.alsoPossibleShare) row('Also possible', item);
+    shaped.items.forEach(function (item, i) {
+      var label = shaped.mode === 'strong' ? (i === 0 ? 'Most likely' : 'Also possible') : (i === 0 ? 'Closest' : 'Also close');
+      if (shaped.mode === 'none') label = 'Common';
+      row(label, item);
     });
+
+    if (shaped.mode !== 'strong') {
+      if (hasText(msgs.moreDetail)) card.appendChild(el('p', 'muted small', msgs.moreDetail));
+      var more = el('button', 'btn btn-secondary', 'Add more detail');
+      more.type = 'button';
+      more.addEventListener('click', focusDescribe);
+      card.appendChild(more);
+      card.appendChild(browseLink());
+    }
     card.appendChild(el('p', 'disclaimer', 'I cannot diagnose. A doctor or pharmacist can confirm.'));
     placeInMatch(card);
   }
 
-  // When nothing matched yet, ask the broad questions listed in data-core.js first.
-  function starterQuestion() {
-    var m = DATA.config.matching || {};
-    var ids = hasList(m.starterQuestions) ? m.starterQuestions : ['q_location', 'q_oily', 'q_dry'];
-    var qs = DATA.questions || [];
-    for (var i = 0; i < ids.length; i++) {
-      if (match.asked.indexOf(ids[i]) !== -1) continue;
-      var q = qs.filter(function (x) { return x && x.id === ids[i]; })[0];
-      if (q) return q;
-    }
-    return null;
-  }
-
   function runMatch() {
-    var ranked = scoreConcerns(match.tags);
-    var m = DATA.config.matching;
-    if (!ranked.length) {
-      if (match.asked.length < m.maxQuestions) {
-        var s = starterQuestion();
-        if (s) { renderQuestion(s); return; }
-      }
-      renderNoMatch();
-      return;
-    }
-    var top = ranked[0];
-    var second = ranked[1] || null;
-    var unsure = top.share < 0.75 || (second && second.share >= m.alsoPossibleShare);
-    if (unsure && match.asked.length < m.maxQuestions) {
-      var q = nextQuestion(top, second);
+    var ranked = IS_MATCH.scoreConcerns(match);
+    if (IS_MATCH.isOutOfScope(match, ranked)) { renderOutOfScope(); return; }
+    if (!IS_MATCH.isStrong(ranked) && match.asked.length < DATA.config.matching.maxQuestions) {
+      var q = IS_MATCH.pickQuestion(match, ranked);
       if (q) { renderQuestion(q); return; }
     }
     renderMatchResult(ranked);
@@ -714,8 +696,10 @@
       if (btn) btn.disabled = false;
       if (ai && ai.distress) { showDistress(); return; }
       function go() {
-        match = { text: text, tags: {}, asked: [] };
-        match.tags = mergeTags(localTags(text), ai ? ai.tags : null);
+        match = IS_MATCH.newState(text);
+        match.tags = mergeTags(IS_MATCH.localTags(text), ai ? ai.tags : null);
+        if (ai) match.aiConcerns = ai.concerns || {};
+        match.outOfScope = !!(ai && ai.outOfScope) || IS_MATCH.localOutOfScope(text);
         runMatch();
       }
       if (ai && ai.redFlag && !seenRedFlag) { renderRedFlag(go); return; }
@@ -1238,7 +1222,7 @@
     activeGroup = null;
     dashScroll = 0;
     cardCurrent = null;
-    match = { text: '', tags: {}, asked: [] };
+    match = IS_MATCH.newState('');
     Array.prototype.forEach.call(document.querySelectorAll('#age-grid .age-btn'), function (x) {
       x.setAttribute('aria-pressed', 'false');
     });

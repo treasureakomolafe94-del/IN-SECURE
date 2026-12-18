@@ -25,7 +25,7 @@ window.IS_CONCERNS_2 = [
     sources: [
       { name: "AAD", url: "https://www.aad.org/public/diseases/acne-and-rosacea/back-acne-how-to-see-clearer-skin" }
     ],
-    tagWeights: { back_chest: 3, red_bumps: 2, pus_bumps: 1, deep_painful: 1 },
+    tagWeights: { back_chest: 2, red_bumps: 2, pus_bumps: 1, deep_painful: 1 },
     plan: {
       days: 14,
       morning: [
