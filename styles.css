@@ -332,3 +332,13 @@ p { margin: 0 0 1rem; }
   .trust { grid-template-columns: 1fr; }
   .steps { grid-template-columns: 1fr; }
 }
+
+/* ---------- Matching engine ---------- */
+.match-root { margin-top: 16px; }
+.match-root .option-stack,
+.match-root .match-chips { display: grid; gap: 10px; margin-top: 12px; }
+.match-root .option-stack .btn,
+.match-root .match-chips .btn { margin-top: 0; }
+.match-row { margin-top: 14px; }
+.match-row .match-name { font-size: 1.05rem; font-weight: 650; margin: 6px 0 0; }
+.match-row .btn-primary { margin-top: .6rem; }

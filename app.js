@@ -304,6 +304,222 @@
     }
   }
 
+  /* ---------- Matching engine ---------- */
+  var match = { text: '', tags: {}, asked: [] };
+
+  function normalizeText(s) {
+    return String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function hasPhrase(normText, phrase) {
+    var p = normalizeText(phrase);
+    if (!p) return false;
+    return (' ' + normText + ' ').indexOf(' ' + p + ' ') !== -1;
+  }
+
+  // STUB: AI tagger. Returns null for now. Later: an array of tag ids or an object {tagId: certainty}.
+  function aiTags(text) {
+    return null;
+  }
+
+  function localTags(text) {
+    var norm = normalizeText(text);
+    var out = {};
+    (DATA.tags || []).forEach(function (t) {
+      if (!t || !hasList(t.aliases)) return;
+      var found = t.aliases.some(function (a) { return hasPhrase(norm, a); });
+      if (found) out[t.id] = 1;
+    });
+    return out;
+  }
+
+  function mergeTags(base, extra) {
+    if (!extra) return base;
+    if (Array.isArray(extra)) {
+      extra.forEach(function (id) { base[id] = 1; });
+    } else if (typeof extra === 'object') {
+      Object.keys(extra).forEach(function (id) {
+        var v = Number(extra[id]);
+        if (v > 0) base[id] = Math.max(base[id] || 0, Math.min(v, 1));
+      });
+    }
+    return base;
+  }
+
+  function scoreConcerns(tags) {
+    var min = DATA.config.matching.minScore;
+    var list = [];
+    DATA.concerns.forEach(function (c) {
+      var w = c.tagWeights || {};
+      var gate = Object.keys(w).some(function (t) { return w[t] === 3 && tags[t] > 0; });
+      if (!gate) return;
+      var score = 0;
+      Object.keys(tags).forEach(function (t) { if (w[t]) score += w[t] * tags[t]; });
+      if (score < min) return;
+      list.push({ concern: c, score: score });
+    });
+    var total = list.reduce(function (s, x) { return s + x.score; }, 0);
+    list.forEach(function (x) { x.share = total ? x.score / total : 0; });
+    list.sort(function (a, b) { return b.score - a.score; });
+    return list;
+  }
+
+  function safetyCheck(text) {
+    var norm = normalizeText(text);
+    var hit = function (arr) {
+      return hasList(arr) && arr.some(function (p) { return hasPhrase(norm, p); });
+    };
+    if (hit(DATA.distressPhrases)) return 'distress';
+    if (hit(DATA.redFlagPhrases)) return 'redFlag';
+    return null;
+  }
+
+  function describeInput() {
+    return document.getElementById('describe');
+  }
+
+  function matchRoot() {
+    var root = document.getElementById('match-root');
+    if (!root) {
+      root = el('div', 'match-root');
+      root.id = 'match-root';
+      root.setAttribute('aria-live', 'polite');
+      var btn = document.getElementById('describe-continue');
+      btn.insertAdjacentElement('afterend', root);
+    }
+    return root;
+  }
+
+  function placeInMatch(node) {
+    var root = matchRoot();
+    root.textContent = '';
+    node.tabIndex = -1;
+    root.appendChild(node);
+    node.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    node.focus({ preventScroll: true });
+  }
+
+  function renderSafety(kind) {
+    var card = el('section', 'card result-card card-doctor');
+    var msg = DATA.messages && DATA.messages[kind];
+    if (hasText(msg)) card.appendChild(el('p', '', msg));
+    if (kind === 'distress') {
+      var lines = (DATA.config.helplines || []).filter(function (h) { return h && hasText(h.label); });
+      if (lines.length) {
+        var ul = el('ul');
+        lines.forEach(function (h) { ul.appendChild(el('li', '', h.label + (hasText(h.contact) ? ': ' + h.contact : ''))); });
+        card.appendChild(ul);
+      }
+      if (hasText(DATA.config.helplineDirectory)) card.appendChild(el('p', '', DATA.config.helplineDirectory));
+    }
+    var num = DATA.config.emergencyNumber && DATA.config.emergencyNumber.value;
+    if (hasText(String(num || ''))) card.appendChild(el('p', '', 'Emergency number: ' + num));
+    placeInMatch(card);
+  }
+
+  function renderNoMatch() {
+    var card = el('section', 'card result-card');
+    if (hasText(DATA.messages && DATA.messages.noMatch)) card.appendChild(el('p', '', DATA.messages.noMatch));
+    var row = el('div', 'match-chips');
+    Array.prototype.forEach.call(document.querySelectorAll('#chips .chip'), function (chip) {
+      var b = el('button', 'btn btn-secondary', chip.textContent);
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        if (chip.getAttribute('aria-pressed') !== 'true') chip.click();
+        document.getElementById('ask-grid').scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      });
+      row.appendChild(b);
+    });
+    card.appendChild(row);
+    placeInMatch(card);
+  }
+
+  function nextQuestion(top, second) {
+    var qs = DATA.questions || [];
+    function open(q) { return match.asked.indexOf(q.id) === -1 && hasList(q.relevantTo); }
+    var found = null;
+    if (second) {
+      found = qs.filter(function (q) {
+        return open(q) && q.relevantTo.indexOf(top.concern.id) !== -1 && q.relevantTo.indexOf(second.concern.id) !== -1;
+      })[0];
+      if (found) return found;
+    }
+    return qs.filter(function (q) { return open(q) && q.relevantTo.indexOf(top.concern.id) !== -1; })[0] || null;
+  }
+
+  function renderQuestion(q) {
+    var card = el('section', 'card result-card');
+    card.appendChild(el('h2', '', q.text));
+    var stack = el('div', 'option-stack');
+    (q.options || []).forEach(function (opt) {
+      var b = el('button', 'btn btn-secondary', opt.label);
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        var add = opt.add || {};
+        Object.keys(add).forEach(function (id) { if (Number(add[id]) > 0) match.tags[id] = 1; });
+        match.asked.push(q.id);
+        runMatch();
+      });
+      stack.appendChild(b);
+    });
+    card.appendChild(stack);
+    placeInMatch(card);
+  }
+
+  function renderMatchResult(ranked) {
+    var m = DATA.config.matching;
+    var card = el('section', 'card result-card');
+    card.appendChild(el('h2', '', 'It sounds like'));
+
+    function row(label, item) {
+      var r = el('div', 'match-row');
+      r.appendChild(el('span', 'tag', label));
+      r.appendChild(el('p', 'match-name', item.concern.name));
+      var b = el('button', 'btn btn-primary', 'See details');
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        dashScroll = window.pageYOffset || 0;
+        renderResult(item.concern);
+        showScreen('screen-result');
+      });
+      r.appendChild(b);
+      card.appendChild(r);
+    }
+
+    row('Most likely', ranked[0]);
+    ranked.slice(1, 3).forEach(function (item) {
+      if (item.share >= m.alsoPossibleShare) row('Also possible', item);
+    });
+    card.appendChild(el('p', 'disclaimer', 'I cannot diagnose. A doctor or pharmacist can confirm.'));
+    placeInMatch(card);
+  }
+
+  function runMatch() {
+    var ranked = scoreConcerns(match.tags);
+    if (!ranked.length) { renderNoMatch(); return; }
+    var m = DATA.config.matching;
+    var top = ranked[0];
+    var second = ranked[1] || null;
+    var unsure = top.share < 0.75 || (second && second.share >= m.alsoPossibleShare);
+    if (unsure && match.asked.length < m.maxQuestions) {
+      var q = nextQuestion(top, second);
+      if (q) { renderQuestion(q); return; }
+    }
+    renderMatchResult(ranked);
+  }
+
+  function startMatch() {
+    var input = describeInput();
+    var text = input ? input.value.trim() : '';
+    matchRoot().textContent = '';
+    if (!text) { if (input) input.focus(); return; }
+    match = { text: text, tags: {}, asked: [] };
+    var kind = safetyCheck(text);
+    if (kind) { renderSafety(kind); return; }
+    match.tags = mergeTags(localTags(text), aiTags(text));
+    runMatch();
+  }
+
   function setupDashboard() {
     var chips = document.getElementById('chips');
     chips.addEventListener('click', function (e) {
@@ -328,10 +544,7 @@
       showScreen('screen-result');
     });
 
-    // Matching engine comes in a later step.
-    document.getElementById('describe-continue').addEventListener('click', function () {
-      /* placeholder */
-    });
+    document.getElementById('describe-continue').addEventListener('click', startMatch);
 
     // Delete flow comes in a later step.
     document.getElementById('delete-data').addEventListener('click', function (e) {
