@@ -1,0 +1,13 @@
+{
+  "name": "in-secure",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local test runner dependencies for In Secure",
+  "scripts": {
+    "test:relevance": "node tests/relevance.js",
+    "test:live": "node tests/live.js"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.0"
+  }
+}

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FBF6F0">
+  <title>In Secure: private skin, hair and body information</title>
+  <meta name="description" content="A free, private website for young people in Nigeria. Describe a skin, hair or body worry and get plain, honest information. No login, no photos, no ads.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%235E8C86'/%3E%3Cpath d='M11 14v-2.5a5 5 0 0 1 10 0V14' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'/%3E%3Crect x='8.5' y='14' width='15' height='10.5' rx='3' fill='none' stroke='white' stroke-width='1.8'/%3E%3Ccircle cx='16' cy='19' r='1.5' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=8">
+</head>
+<body>
+
+  <!-- Shown only if the page fails to start -->
+  <div id="boot-error" hidden style="margin:1.25rem;padding:1rem;background:#fff;border:1.5px solid #E6D5CE;border-radius:14px;color:#2A2E37;font-family:system-ui,sans-serif;line-height:1.5">
+    <strong>The page did not start.</strong>
+    <p id="boot-error-msg" style="margin:.5rem 0 0;font-size:.9rem"></p>
+    <p style="margin:.5rem 0 0;font-size:.875rem;color:#6B7280">Try a hard reload (Ctrl+Shift+R). If it stays blank, open the browser console (F12) and check the red message.</p>
+  </div>
+  <script>
+    (function () {
+      function show(msg) {
+        var b = document.getElementById('boot-error');
+        if (!b) return;
+        b.hidden = false;
+        document.getElementById('boot-error-msg').textContent = msg;
+      }
+      window.addEventListener('error', function (e) {
+        show((e.message || 'Script error') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
+      });
+      window.addEventListener('load', function () {
+        setTimeout(function () {
+          var any = document.querySelectorAll('section.screen:not([hidden])').length;
+          if (!any) show('No screen was shown. A script file may be missing or out of date.');
+        }, 800);
+      });
+    })();
+  </script>
+
+  <!-- TOP BAR WITH LOGO -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-in">
+      <button class="brand" id="brand" type="button" aria-label="In Secure, go to start">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="#5E8C86"/>
+          <path d="M11 14v-2.5a5 5 0 0 1 10 0V14" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+          <rect x="8.5" y="14" width="15" height="10.5" rx="3" fill="none" stroke="#fff" stroke-width="1.8"/>
+          <circle cx="16" cy="19" r="1.5" fill="#fff"/>
+          <path d="M16 20.2v2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-word"><span class="b-in">In</span> Secure</span>
+      </button>
+      <div class="topbar-right">
+        <span class="pill">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          Private<span class="pill-long">&nbsp;on this device</span>
+        </span>
+        <a href="#" id="start-again" class="link start-again">Start again</a>
+        <button type="button" id="top-back" class="top-back" hidden aria-label="Go back">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+          Back
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- SCREEN 0: INTRO -->
+  <section id="screen-intro" class="screen screen-intro" aria-label="In Secure" hidden>
+    <div class="logo" aria-hidden="true">
+      <span class="w-in"><span class="w-in-i">In</span></span>
+      <span class="w-secure">Sec<span class="u-wrap">u<svg class="lock" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#5E8C86" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1"/></svg></span>re</span>
+    </div>
+    <span class="sr-only">In Secure. Tap anywhere to continue.</span>
+  </section>
+
+  <!-- SCREEN 1: AGE -->
+  <section id="screen-age" class="screen" aria-labelledby="age-title" hidden>
+    <main class="wrap narrow">
+      <div class="panel">
+        <h1 id="age-title" tabindex="-1">How old are you?</h1>
+        <p class="lead">No age limit here. It just helps me fit the advice to you.</p>
+        <div id="age-grid" class="age-grid" role="group" aria-label="Choose your age"></div>
+        <button id="age-confirm" class="btn btn-primary" type="button" disabled>Confirm</button>
+      </div>
+    </main>
+  </section>
+
+  <!-- SCREEN 2: NAME -->
+  <section id="screen-name" class="screen" aria-labelledby="name-title" hidden>
+    <main class="wrap narrow">
+      <div class="panel">
+        <h1 id="name-title" tabindex="-1">What should I call you?</h1>
+        <p class="lead">A first name or nickname is plenty. It never leaves this device.</p>
+        <label class="sr-only" for="name-input">Your name</label>
+        <input id="name-input" class="field" type="text" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Your name">
+        <button id="name-continue" class="btn btn-primary" type="button">Continue</button>
+        <p class="center" style="margin:.5rem 0 0"><a href="#" id="name-skip" class="link">Skip</a></p>
+      </div>
+    </main>
+  </section>
+
+  <!-- SCREEN 3: DASHBOARD -->
+  <section id="screen-dashboard" class="screen" aria-labelledby="dash-title" hidden>
+    <main class="wrap">
+      <div id="today-slot" class="today-slot"></div>
+      <div class="dash">
+
+        <div class="dash-side">
+          <h1 id="dash-title" class="hero-title" tabindex="-1">Hey, <span id="dash-name">friend</span>.</h1>
+          <p class="hero-lead">Tell me what’s going on, in your own words.</p>
+          <p class="hero-sub">You get a plain explanation, what helps, what doesn’t, and when to see a doctor. It’s information, not a diagnosis.</p>
+
+          <div class="panel">
+            <label class="label" for="describe">What’s bugging you?</label>
+            <textarea id="describe" class="field area" rows="5" maxlength="600" placeholder="e.g. a big red spot on my cheek that showed up last week"></textarea>
+            <button id="describe-continue" class="btn btn-primary" type="button">Continue</button>
+          </div>
+        </div>
+
+        <div class="dash-main">
+          <div class="topics-head">
+            <h2 id="topics-title">Or tap something people ask about</h2>
+            <span id="topic-count" class="count" aria-live="polite"></span>
+          </div>
+          <div id="chips" class="chips" role="group" aria-label="Filter by area">
+            <button type="button" class="chip" data-group="Face" aria-pressed="false">Face</button>
+            <button type="button" class="chip" data-group="Skin and hair" aria-pressed="false">Skin and hair</button>
+            <button type="button" class="chip" data-group="Body" aria-pressed="false">Body</button>
+          </div>
+          <div id="ask-grid" class="ask-grid"></div>
+        </div>
+
+      </div>
+
+      <div class="dash-extra">
+        <div class="panel">
+          <h2 class="panel-title">How it works</h2>
+          <ol class="steps">
+            <li><div><strong>Say what’s up</strong><span>Type it the way you’d tell a friend.</span></div></li>
+            <li><div><strong>Answer a couple of quick questions</strong><span>They help me narrow it down.</span></div></li>
+            <li><div><strong>Get the real answer</strong><span>Plain advice, plus a routine with reminders if you want one.</span></div></li>
+          </ol>
+        </div>
+
+        <div class="trust">
+          <div class="trust-item">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/><path d="M4 4l16 16"/></svg>
+            <div><strong>No account</strong><span>Nothing to sign up for.</span></div>
+          </div>
+          <div class="trust-item">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="12" cy="12" r="3.2"/><path d="M4 4l16 16"/></svg>
+            <div><strong>No photos, no ads</strong><span>You only type what you want to share.</span></div>
+          </div>
+          <div class="trust-item">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+            <div><strong>Stays on this device</strong><span>Your name, age and plan stay on this device.</span></div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="foot">
+        <p class="muted small">No account. Your name, age and plan stay on this device.</p>
+        <p id="foot-disclaimer" class="muted small"></p>
+        <a href="#" id="delete-data" class="link small">Delete my data</a>
+      </footer>
+    </main>
+  </section>
+
+  <!-- SCREEN 4: RESULT -->
+  <section id="screen-result" class="screen" aria-label="Result" hidden>
+    <main class="wrap result-wrap" id="result-root" aria-live="polite"></main>
+  </section>
+
+  <!-- SCREEN 5: ROUTINE PLAN -->
+  <section id="screen-plan" class="screen" aria-label="Routine" hidden>
+    <main class="wrap result-wrap" id="plan-root" aria-live="polite"></main>
+  </section>
+
+  <!-- SCREEN 6: ROUTINE END -->
+  <section id="screen-end" class="screen" aria-label="Routine finished" hidden>
+    <main class="wrap narrow" id="end-root"></main>
+  </section>
+
+  <!-- SAFETY: DISTRESS SCREEN -->
+  <section id="screen-safety" class="screen screen-safety" aria-labelledby="safety-title" hidden>
+    <main class="wrap narrow">
+      <div class="panel">
+        <h1 id="safety-title" tabindex="-1">You are not alone</h1>
+        <div id="safety-root" aria-live="polite"></div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ERROR: DATA FILE DID NOT LOAD -->
+  <section id="screen-error" class="screen" aria-labelledby="error-title" hidden>
+    <main class="wrap narrow">
+      <h1 id="error-title" tabindex="-1">Something did not load</h1>
+      <div class="card error-card">
+        <p>These files could not be loaded:</p>
+        <ul id="error-files"></ul>
+        <p class="muted small">Check that they sit in the same folder as index.html, then reload the page.</p>
+      </div>
+    </main>
+  </section>
+
+  <!-- Small grey message after a tick, and fallback reminder text -->
+  <p id="nudge" class="nudge" role="status"></p>
+
+  <!-- DELETE MY DATA: confirmation built into the page -->
+  <div id="delete-dialog" class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-text" hidden>
+    <div class="panel">
+      <h2 id="delete-title">Delete my data?</h2>
+      <p id="delete-text" class="lead">This removes your name, age and routine from this device. It cannot be undone.</p>
+      <button id="delete-yes" class="btn btn-danger" type="button">Delete everything</button>
+      <button id="delete-no" class="btn btn-secondary" type="button">Cancel</button>
+    </div>
+  </div>
+
+  <script src="data-core.js?v=7"></script>
+  <script src="data-1.js?v=4"></script>
+  <script src="data-2.js?v=5"></script>
+  <script src="matcher.js?v=2"></script>
+  <script src="app.js?v=10"></script>
+</body>
+</html>
