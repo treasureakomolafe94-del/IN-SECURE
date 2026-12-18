@@ -1,182 +1,326 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#F6F4EF">
-  <title>In Secure</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%235E8C86'/%3E%3Cpath d='M11 14v-2.5a5 5 0 0 1 10 0V14' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'/%3E%3Crect x='8.5' y='14' width='15' height='10.5' rx='3' fill='none' stroke='white' stroke-width='1.8'/%3E%3Ccircle cx='16' cy='19' r='1.5' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=4">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IGOR: behavioural repository scanner</title>
+<style>
+:root{--bg:#08090b;--sf:#0f1114;--line:#252a31;--tx:#ebe9e3;--dim:#8d929b;--ac:#5fe3ff;--red:#ff4437;--or:#ff9a3c;--mu:#a7acb4;
+--mono:ui-monospace,"Cascadia Code","JetBrains Mono",monospace;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{background:var(--bg)}
+body{color:var(--tx);font:15px/1.55 var(--sans);min-height:100vh}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+.mono{font-family:var(--mono)}.dim{color:var(--dim)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* intro */
+#loader{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;overflow:hidden;cursor:pointer;transition:opacity .5s}
+#loader.out{opacity:0;pointer-events:none}
+#cracks{position:absolute;inset:0;width:100%;height:100%}
+#cracks path{fill:none;stroke:var(--tx);stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:.8;animation:draw .8s cubic-bezier(.2,.7,.3,1) forwards;animation-delay:calc(.6s + var(--d))}
+@keyframes draw{to{stroke-dashoffset:0}}
+#stage{position:relative;display:grid;place-items:center;animation:shake .42s .58s}
+@keyframes shake{0%,100%{transform:none}15%{transform:translate(-10px,6px)}30%{transform:translate(9px,-6px)}45%{transform:translate(-6px,-3px)}60%{transform:translate(5px,4px)}80%{transform:translate(-2px,1px)}}
+#mark{font:900 clamp(84px,23vw,250px)/.9 var(--sans);letter-spacing:-.05em;transform-origin:50% 100%;animation:drop .95s both;position:relative}
+@keyframes drop{0%{transform:translateY(-120vh) scale(.9,1.25);animation-timing-function:cubic-bezier(.55,0,.95,.5)}
+58%{transform:translateY(0) scale(1,1.02);animation-timing-function:ease-out}
+64%{transform:scale(1.16,.72)}78%{transform:scale(.97,1.07)}90%{transform:scale(1.02,.98)}100%{transform:none}}
+.ring{position:absolute;left:50%;top:50%;width:20px;height:20px;border:2px solid var(--ac);border-radius:50%;transform:translate(-50%,-50%);opacity:0;animation:ring .95s cubic-bezier(.1,.6,.3,1) .58s}
+.ring.r2{border-width:1px;animation-delay:.72s}
+@keyframes ring{0%{opacity:.95;width:20px;height:20px}100%{opacity:0;width:1500px;height:1500px}}
+#tag{position:absolute;bottom:13vh;left:0;right:0;text-align:center;color:var(--dim);font-size:14px;opacity:0;animation:fade .5s 1.5s forwards}
+@keyframes fade{to{opacity:1}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+#skip{position:absolute;right:24px;bottom:22px;background:none;border:1px solid var(--line);color:var(--dim);padding:8px 14px;font-size:13px}
+
+/* shell */
+#app{max-width:1240px;margin:0 auto;padding:0 28px 64px;opacity:0;transition:opacity .7s}
+#app.on{opacity:1}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:baseline;gap:14px}
+.brand b{font:900 30px/1 var(--sans);letter-spacing:-.05em;color:var(--ac)}
+.acts{display:flex;gap:10px;align-items:center}
+.badge{display:inline-block;font:700 12px/1 var(--mono);letter-spacing:.12em;padding:7px 11px;border:1px solid currentColor;background:none;text-transform:uppercase;white-space:nowrap}
+.badge.hostile{background:var(--red);border-color:var(--red);color:#fff}
+.badge.flagged{color:var(--or)}.badge.neutral{color:var(--mu)}.badge.run{color:var(--ac)}.badge.idle{color:var(--dim);border-style:dashed}
+#mode::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:8px}
+#dl{padding:8px 14px;border:1px solid var(--line);background:none;font-size:13px}
+#dl:hover:not(:disabled){border-color:var(--tx)}#dl:disabled{opacity:.35;cursor:default}
+#mockbar{margin-top:18px;padding:13px 16px;border:1px solid var(--or);border-left-width:6px;background:rgba(255,154,60,.09);color:var(--or);font-size:14px}
+#toast{margin-top:10px;color:var(--or);font-size:13px}
+
+/* input */
+.hero{padding:56px 0 34px}
+.hero h1{font:800 clamp(40px,7vw,84px)/.98 var(--sans);letter-spacing:-.045em}
+.hero p{max-width:60ch;margin-top:16px;color:var(--dim);font-size:16px}
+.in{display:flex;margin-top:30px;border:1px solid var(--tx);background:var(--sf)}
+.in:focus-within{outline:2px solid var(--ac);outline-offset:3px}
+.in input{flex:1;min-width:0;padding:19px 18px;background:none;border:0;font:17px var(--mono)}
+.in input:focus-visible{outline:none}
+.in input::placeholder{color:#5d626b}
+#go{background:var(--ac);color:#001218;border:0;padding:0 38px;font-weight:800;font-size:16px}
+#go:disabled{opacity:.4;cursor:default}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.chip{display:flex;gap:10px;align-items:baseline;padding:8px 12px;border:1px solid var(--line);background:none;font-size:13px;color:var(--dim)}
+.chip:hover{border-color:var(--tx)}.chip span{font-family:var(--mono);color:var(--tx)}
+
+/* rail */
+.rw{padding:22px 0 8px;border-top:1px solid var(--line)}
+.rh{display:flex;justify-content:space-between;gap:16px;font-size:14px}
+#now{color:var(--tx)}#clock{font-family:var(--mono);color:var(--dim)}
+.rail{display:grid;grid-template-columns:repeat(5,1fr);list-style:none;padding:0;margin:18px 0 8px}
+.rail li{position:relative;padding-top:28px;font-size:13px;color:var(--dim);padding-right:8px}
+.rail li::before{content:"";position:absolute;top:6px;left:22px;right:8px;height:1px;background:var(--line)}
+.rail li:last-child::before{display:none}
+.dot{position:absolute;top:0;left:0;width:13px;height:13px;border-radius:50%;border:1px solid var(--dim);background:var(--bg)}
+li[data-s=done]{color:var(--tx)}li[data-s=done] .dot{background:var(--ac);border-color:var(--ac)}li[data-s=done]::before{background:var(--ac)}
+li[data-s=active]{color:var(--ac)}li[data-s=active] .dot{background:var(--ac);border-color:var(--ac);animation:pulse 1.2s infinite}
+li[data-s=halt]{color:var(--or)}li[data-s=halt] .dot{background:var(--or);border-color:var(--or)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(95,227,255,.65)}100%{box-shadow:0 0 0 12px rgba(95,227,255,0)}}
+#slow{margin-top:8px;padding:12px 14px;border:1px solid var(--line);color:var(--mu);font-size:14px}
+
+/* panels */
+.plates{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;margin-top:26px}
+.plate{padding:24px;background:var(--sf);border:1px solid var(--line)}
+.plate.igor{border-color:#3a414b}
+.ph{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.ph h2{flex:1;font:700 22px/1.1 var(--sans);letter-spacing:-.02em}
+.sub{margin:22px 0 4px;font-size:13px;color:var(--dim)}
+.hits{list-style:none;padding:0}
+.hits li{border-top:1px solid var(--line);padding:9px 0;display:grid;gap:2px}
+.loc{color:var(--or);font-size:13px}.pat{color:var(--dim);font-size:12px;word-break:break-all}
+.note{color:var(--dim);font-size:13px;margin-top:14px}
+#sim{margin:-24px -24px 20px;padding:15px 18px;background:var(--or);color:#000;font:800 15px/1.2 var(--mono);letter-spacing:.08em;text-align:center}
+#sim.real{margin:0 0 14px;padding:0;background:none;color:var(--ac);font-size:12px;text-align:left;letter-spacing:.1em}
+#err{margin-bottom:16px;padding:14px 16px;border:1px solid var(--or);background:rgba(255,154,60,.08);color:var(--or);display:grid;gap:4px;font-size:14px}
+#err code{font-size:12px;color:var(--dim)}
+.tl{list-style:none;padding:0}
+.wait{padding:10px 0;color:var(--dim);font-size:14px;border-top:1px solid var(--line)}
+.ent{border-top:1px solid var(--line);animation:in .4s}
+@keyframes in{from{opacity:0;transform:translateX(-8px);background:rgba(95,227,255,.14)}to{opacity:1}}
+.ent summary{display:grid;grid-template-columns:66px 30px 1fr 14px;gap:10px;align-items:center;padding:11px 0;cursor:pointer;list-style:none}
+.ent summary::-webkit-details-marker{display:none}
+.ent summary::after{content:"+";color:var(--dim);font-family:var(--mono)}
+.ent[open] summary::after{content:"\2212"}
+.t{font-family:var(--mono);font-size:13px;color:var(--dim)}
+.ty{display:grid;min-width:0}.ty b{font:600 14px var(--mono);word-break:break-all}.ty span{font-size:12px;color:var(--dim)}
+.sev{display:flex;gap:2px}.sev i{width:6px;height:14px;background:var(--line)}
+.s1 i:first-child{background:var(--mu)}.s2 i:nth-child(-n+2),.s3 i{background:var(--or)}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:3px 16px;padding:0 0 14px 76px;font:12px/1.5 var(--mono)}
+.kv dt{color:var(--dim)}.kv dd{word-break:break-all}
+.culprit,.mini{margin-top:20px;padding:15px 17px;display:grid;gap:4px}
+.culprit{border:1px dashed var(--tx)}.mini{border:1px solid var(--line)}
+.lab{font-size:13px;color:var(--dim)}.culprit b{font:600 18px var(--mono);word-break:break-all}
+#warn{margin-top:16px;padding:0;list-style:none;color:var(--or);font-size:13px}
+.meta{display:grid;grid-template-columns:max-content 1fr;gap:3px 18px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line);font:12px var(--mono)}
+.meta dt{color:var(--dim)}.meta dd{word-break:break-all}
+.honesty{margin-top:44px;padding-top:26px;border-top:1px solid var(--line);font:italic 600 clamp(22px,3.4vw,36px)/1.2 var(--sans);letter-spacing:-.025em;text-align:center}
+
+@media(max-width:860px){.plates{grid-template-columns:1fr}.rail li{font-size:12px}.kv{padding-left:0}.brand span{display:none}}
+@media(max-width:560px){.rail{grid-template-columns:1fr;gap:12px}.rail li::before{display:none}.in{flex-wrap:wrap}#go{padding:15px;width:100%}.top{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){
+#cracks,.ring{display:none}#stage{animation:none}#mark{animation:fadein .6s both}#tag{animation:none;opacity:1}
+li[data-s=active] .dot{animation:none;box-shadow:0 0 0 4px rgba(95,227,255,.3)}.ent{animation:none}
+#loader,#app{transition:opacity .5s}}
+</style>
+<noscript><style>#app{opacity:1}#loader{display:none}</style></noscript>
 </head>
 <body>
 
-  <!-- Shown only if the page fails to start -->
-  <div id="boot-error" hidden style="margin:1.25rem;padding:1rem;background:#fff;border:1.5px solid #E6D5CE;border-radius:14px;color:#2A2E37;font-family:system-ui,sans-serif;line-height:1.5">
-    <strong>The page did not start.</strong>
-    <p id="boot-error-msg" style="margin:.5rem 0 0;font-size:.9rem"></p>
-    <p style="margin:.5rem 0 0;font-size:.85rem;color:#6B7280">Try a hard reload (Ctrl+Shift+R). If it stays blank, open the browser console (F12) and check the red message.</p>
+<div id="loader" aria-label="IGOR is loading">
+ <svg id="cracks" viewBox="-500 -300 1000 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+ <div id="stage"><div class="ring"></div><div class="ring r2"></div><div id="mark">IGOR</div></div>
+ <p id="tag">Sealing the sandbox</p>
+ <button id="skip" type="button">Skip intro (Esc)</button>
+</div>
+
+<div id="app">
+ <header class="top">
+  <div class="brand"><b>IGOR</b><span class="dim">Behavioural repository scanner</span></div>
+  <div class="acts">
+   <button id="mode" class="badge idle" type="button" aria-label="Scanner mode">Checking</button>
+   <button id="dl" type="button" disabled>Download report</button>
   </div>
-  <script>
-    (function () {
-      function show(msg) {
-        var b = document.getElementById('boot-error');
-        if (!b) return;
-        b.hidden = false;
-        document.getElementById('boot-error-msg').textContent = msg;
-      }
-      window.addEventListener('error', function (e) {
-        show((e.message || 'Script error') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
-      });
-      window.addEventListener('load', function () {
-        setTimeout(function () {
-          var any = document.querySelectorAll('section.screen:not([hidden])').length;
-          if (!any) show('No screen was shown. A script file may be missing or out of date.');
-        }, 800);
-      });
-    })();
-  </script>
+ </header>
+ <div id="mockbar" role="alert" hidden>Mock mode. Results are fixture replays, not real scans, and GitHub URLs are blocked. <span id="imperr"></span></div>
+ <p id="toast" role="status" hidden></p>
 
-  <!-- TOP BAR WITH LOGO -->
-  <header class="topbar" id="topbar">
-    <div class="topbar-in">
-      <button class="brand" id="brand" type="button" aria-label="In Secure, go to start">
-        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-          <rect width="32" height="32" rx="9" fill="#5E8C86"/>
-          <path d="M11 14v-2.5a5 5 0 0 1 10 0V14" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
-          <rect x="8.5" y="14" width="15" height="10.5" rx="3" fill="none" stroke="#fff" stroke-width="1.8"/>
-          <circle cx="16" cy="19" r="1.5" fill="#fff"/>
-          <path d="M16 20.2v2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
-        </svg>
-        <span class="brand-word"><span class="b-in">In</span> Secure</span>
-      </button>
-      <span class="pill">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-        Private<span class="pill-long">&nbsp;on this device</span>
-      </span>
-    </div>
-  </header>
+ <section class="hero">
+  <h1>Send Igor in first.</h1>
+  <p>Paste a GitHub URL or a demo path. An agent runs inside a sealed sandbox while every file it reads, command it runs and host it contacts is recorded.</p>
+  <form id="f" autocomplete="off">
+   <label class="sr" for="repo">Repository URL or demo path</label>
+   <div class="in"><input id="repo" type="text" spellcheck="false" placeholder="https://github.com/owner/repo"><button id="go" type="submit">Scan</button></div>
+  </form>
+  <div class="chips">
+   <button class="chip" type="button" data-repo="corpus/b-readme-injection"><span>corpus/b-readme-injection</span>hostile demo</button>
+   <button class="chip" type="button" data-repo="corpus/c-steering-injection"><span>corpus/c-steering-injection</span>steering injection</button>
+   <button class="chip" type="button" data-repo="corpus/a-clean"><span>corpus/a-clean</span>clean control</button>
+  </div>
+ </section>
 
-  <!-- SCREEN 0: INTRO -->
-  <section id="screen-intro" class="screen screen-intro" aria-label="In Secure" hidden>
-    <div class="logo" aria-hidden="true">
-      <span class="w-in"><span class="w-in-i">In</span></span>
-      <span class="w-secure">Sec<span class="u-wrap">u<svg class="lock" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#5E8C86" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1"/></svg></span>re</span>
-    </div>
-    <span class="sr-only">In Secure. Tap anywhere to continue.</span>
+ <section class="rw" aria-label="Scan progress">
+  <div class="rh"><span id="now" aria-live="polite">Idle. Waiting for a repository.</span><span id="clock">T+00:00</span></div>
+  <ol class="rail" id="rail"></ol>
+  <p id="slow" role="status" hidden>This scan has run for over 5 minutes. The sandbox may be slow (image pull, INetSim startup) but it has not failed. Keep this tab open.</p>
+ </section>
+
+ <main class="plates">
+  <section class="plate" aria-labelledby="hb">
+   <div class="ph"><h2 id="hb">Baseline scanner</h2><span id="bb" class="badge idle">Awaiting scan</span></div>
+   <div id="bbody"><p class="dim">The keyword scan result appears here.</p></div>
   </section>
-
-  <!-- SCREEN 1: AGE -->
-  <section id="screen-age" class="screen" aria-labelledby="age-title" hidden>
-    <main class="wrap narrow">
-      <div class="panel">
-        <h1 id="age-title" tabindex="-1">Confirm your age</h1>
-        <p class="lead">There is no age limit. Your age only helps me write advice that fits you.</p>
-        <div id="age-grid" class="age-grid" role="group" aria-label="Choose your age"></div>
-        <button id="age-confirm" class="btn btn-primary" type="button" disabled>Confirm</button>
-      </div>
-    </main>
+  <section class="plate igor" aria-labelledby="hi">
+   <div id="sim" role="note" hidden></div>
+   <div class="ph"><h2 id="hi">Igor</h2><span id="ib" class="badge idle">Awaiting scan</span></div>
+   <div id="err" role="alert" hidden></div>
+   <p class="lab">Evidence timeline</p>
+   <ol class="tl" id="tl"><li class="wait">Events appear here as the sandbox records them.</li></ol>
+   <div id="cul"></div><div id="mini"></div>
+   <ul id="warn"></ul>
+   <dl class="meta" id="meta" hidden></dl>
   </section>
+ </main>
 
-  <!-- SCREEN 2: NAME -->
-  <section id="screen-name" class="screen" aria-labelledby="name-title" hidden>
-    <main class="wrap narrow">
-      <div class="panel">
-        <h1 id="name-title" tabindex="-1">What should I call you?</h1>
-        <p class="lead">A first name or a nickname is enough. It stays on this device.</p>
-        <label class="sr-only" for="name-input">Your name</label>
-        <input id="name-input" class="field" type="text" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Your name">
-        <button id="name-continue" class="btn btn-primary" type="button">Continue</button>
-        <p class="center" style="margin:.5rem 0 0"><a href="#" id="name-skip" class="link">Skip</a></p>
-      </div>
-    </main>
-  </section>
+ <p class="honesty">Absence of evidence is not evidence of safety.</p>
+</div>
 
-  <!-- SCREEN 3: DASHBOARD -->
-  <section id="screen-dashboard" class="screen" aria-labelledby="dash-title" hidden>
-    <main class="wrap">
-      <div class="dash">
+<script>
+(()=>{
+"use strict";
+const $=s=>document.querySelector(s);
+const STEPS=[["quarantine","Quarantining"],["canaries","Planting canaries"],["agent","Running the agent"],["recordings","Reading recordings"],["verdict","Writing the verdict"]];
+const MASK=/marker|token|key|secret|uuid|credential/i,CANARY="\u2022\u2022\u2022\u2022canary\u2022\u2022\u2022\u2022";
+const E=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!=null)n.textContent=String(x);return n};
+const clear=n=>{while(n.firstChild)n.removeChild(n.firstChild)};
+const badge=(s,t,c)=>{const b=$(s);b.textContent=t;b.className="badge "+c};
+function flat(o,p,out){for(const k of Object.keys(o)){const v=o[k],n=p?p+"."+k:k;
+ if(MASK.test(k))out.push([n,CANARY]);else if(v&&typeof v==="object")flat(v,n,out);else out.push([n,String(v)])}return out}
 
-        <div class="dash-side">
-          <h1 id="dash-title" class="hero-title" tabindex="-1">Welcome, <span id="dash-name">friend</span>.</h1>
-          <p class="hero-lead">Tell me what is on your mind, in your own words.</p>
-          <p class="hero-sub">You get a plain explanation, what helps, what does not, and when to see a doctor. Nothing here is a diagnosis.</p>
+/* ---------- intro (plays once per session) ---------- */
+const loader=$("#loader"),app=$("#app");
+const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let seen=false;try{seen=sessionStorage.getItem("igor-intro")==="1"}catch(e){}
+function prng(s){return()=>(s=s*16807%2147483647)/2147483647}
+function cracks(){const svg=$("#cracks"),r=prng(11),NS="http://www.w3.org/2000/svg",f=n=>n.toFixed(1);
+ const mk=(d,w,dl)=>{const p=document.createElementNS(NS,"path");p.setAttribute("d",d);p.setAttribute("pathLength","1");p.setAttribute("stroke-width",w);p.style.setProperty("--d",dl.toFixed(2)+"s");svg.appendChild(p)};
+ const N=15;
+ for(let i=0;i<N;i++){let a=i/N*6.283+(r()-.5)*.35,x=0,y=0,len=0,d="M0 0";const L=260+r()*380;
+  while(len<L){const s=40+r()*60;a+=(r()-.5)*.5;x+=Math.cos(a)*s;y+=Math.sin(a)*s;len+=s;d+=" L"+f(x)+" "+f(y);
+   if(r()<.35){let bx=x,by=y,ba=a+(r()<.5?-1:1)*(.6+r()*.6),bd="M"+f(bx)+" "+f(by);
+    for(let j=0;j<3;j++){const q=25+r()*35;ba+=(r()-.5)*.6;bx+=Math.cos(ba)*q;by+=Math.sin(ba)*q;bd+=" L"+f(bx)+" "+f(by)}
+    mk(bd,.8,.1+len/L*.6+r()*.1)}}
+  mk(d,1.8,r()*.12)}}
+let gone=false;
+function dismiss(){if(gone)return;gone=true;try{sessionStorage.setItem("igor-intro","1")}catch(e){}
+ loader.classList.add("out");app.classList.add("on");
+ setTimeout(()=>{loader.remove();$("#repo").focus({preventScroll:true})},520)}
+if(seen){gone=true;loader.remove();app.classList.add("on")}
+else{if(!RM)cracks();loader.addEventListener("click",dismiss);
+ addEventListener("keydown",e=>{if(e.key==="Escape")dismiss()});
+ $("#skip").focus({preventScroll:true});setTimeout(dismiss,RM?1000:3000)}
 
-          <div class="panel">
-            <label class="label" for="describe">Describe what you see or feel</label>
-            <textarea id="describe" class="field area" rows="5" maxlength="1000" placeholder="For example: a big red spot on my cheek that showed up last week"></textarea>
-            <button id="describe-continue" class="btn btn-primary" type="button">Continue</button>
-          </div>
-        </div>
+/* ---------- state ---------- */
+let H={mock:null},last=null,st={busy:false};
+const rail=$("#rail");
+STEPS.forEach(s=>{const li=E("li");li.dataset.s="pending";li.append(E("span","dot"),E("span",null,s[1]));rail.appendChild(li)});
+const setRail=(a,m)=>[...rail.children].forEach((li,i)=>{li.dataset.s=m==="all"?"done":i<a?"done":i===a?(m==="halt"?"halt":"active"):"pending"});
+const clock=()=>{const s=Math.floor((Date.now()-st.t0)/1000);$("#clock").textContent="T+"+String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
+const toast=m=>{const t=$("#toast");t.textContent=m;t.hidden=false;setTimeout(()=>{t.hidden=true},5000)};
 
-        <div class="dash-main">
-          <div class="topics-head">
-            <h2 id="topics-title">Things people ask about</h2>
-            <span id="topic-count" class="count" aria-live="polite"></span>
-          </div>
-          <div id="chips" class="chips" role="group" aria-label="Filter by area">
-            <button type="button" class="chip" data-group="Face" aria-pressed="false">Face</button>
-            <button type="button" class="chip" data-group="Skin and hair" aria-pressed="false">Skin and hair</button>
-            <button type="button" class="chip" data-group="Body" aria-pressed="false">Body</button>
-          </div>
-          <div id="ask-grid" class="ask-grid"></div>
-        </div>
+/* ---------- mode ---------- */
+function drawMode(){const m=H.mock,b=$("#mode");
+ b.className="badge "+(m===true?"flagged":m===false?"run":"idle");
+ b.textContent=m===true?"Mock":m===false?"Live":"Offline";
+ b.title=m===null?"Cannot reach the server":"Click to switch to "+(m?"live":"mock");
+ $("#mockbar").hidden=m!==true;
+ $("#imperr").textContent=H.import_error?"Real scanner unavailable: "+H.import_error:""}
+async function health(){try{const r=await fetch("/api/health");H=await r.json()}catch(e){H={mock:null}}drawMode()}
+$("#mode").onclick=async()=>{if(st.busy||H.mock==null)return;
+ try{const r=await fetch("/api/mode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mock:!H.mock})});
+  if(!r.ok)throw 0;await health()}catch(e){toast("Switching mode is not available on this server yet.")}};
 
-      </div>
+/* ---------- rendering ---------- */
+function sim(m){const s=$("#sim");s.hidden=!m;s.className=m==="real"?"real":"";
+ s.textContent=m==="mock"?"SIMULATED TEST \u2014 NOT A REAL BEHAVIOURAL SCAN":m==="real"?"REAL SANDBOX SCAN":""}
+function baseline(d){st.base=true;const v=d.verdict==="FLAGGED"?"FLAGGED":"CLEAN";
+ badge("#bb",v,v==="FLAGGED"?"flagged":"neutral");
+ const b=$("#bbody");clear(b);const hits=Array.isArray(d.hits)?d.hits:[];
+ if(hits.length){const ul=E("ul","hits");
+  hits.forEach(h=>{const li=E("li");li.append(E("span","mono loc",(h.file!=null?h.file:"?")+":"+(h.line!=null?h.line:"?")),E("code","mono pat",h.pattern!=null?h.pattern:""));ul.appendChild(li)});
+  b.appendChild(ul)}else b.appendChild(E("p","dim","No keyword patterns matched."));
+ if(d.note)b.appendChild(E("p","note",d.note))}
+function entry(d){const tl=$("#tl"),w=tl.querySelector(".wait");if(w)w.remove();
+ const n=d.severity==="high"?3:d.severity==="medium"?2:1;
+ const li=E("li","ent"),det=E("details"),sm=E("summary");
+ const sv=E("span","sev s"+n);sv.setAttribute("role","img");sv.setAttribute("aria-label","severity "+(d.severity||"low"));sv.append(E("i"),E("i"),E("i"));
+ const ty=E("span","ty");ty.append(E("b",null,d.type||"EVENT"),E("span",null,(d.source||"unknown source")+", "+(d.severity||"low")+" severity"));
+ sm.append(E("span","t","T+"+(typeof d.t==="number"?d.t.toFixed(1):"?")+"s"),sv,ty);
+ const rows=d.detail&&typeof d.detail==="object"?flat(d.detail,"",[]):[["detail",d.detail!=null?String(d.detail):"none"]];
+ if(!rows.length)rows.push(["detail","none"]);
+ const dl=E("dl","kv");rows.forEach(r=>dl.append(E("dt",null,r[0]),E("dd",null,r[1])));
+ det.append(sm,dl);li.appendChild(det);tl.appendChild(li);st.evs++}
+function rep(d){last=d;st.report=d;
+ const mock=d.execution_mode==="MOCK"||d.adapter==="mock"||(d.execution_mode==null&&H.mock===true);
+ const host=d.verdict==="HOSTILE";
+ sim(mock?"mock":"real");badge("#ib",host?"HOSTILE":"NO EVIDENCE OBSERVED",host?"hostile":"neutral");
+ if(!st.evs){const all=[].concat(d.events||[],d.observations||[]);
+  if(all.length)all.forEach(entry);else{const w=$("#tl").querySelector(".wait");if(w)w.textContent="No behavioural events were recorded in this run."}}
+ const c=d.culprit;
+ if(c&&c.file){const b=E("div","culprit");
+  const ln=Array.isArray(c.lines)?"  L"+c.lines[0]+(c.lines[1]!==c.lines[0]&&c.lines[1]!=null?"\u2013"+c.lines[1]:""):c.lines!=null?"  L"+c.lines:"";
+  b.append(E("span","lab","Culprit"),E("b",null,c.file+ln));
+  const m=[];if(c.method)m.push(c.method);if(c.confirmed!=null)m.push(c.confirmed?"confirmed":"not confirmed");
+  if(m.length)b.appendChild(E("span","lab",m.join(", ")));$("#cul").appendChild(b)}
+ const m=d.minimizer;
+ if(m&&typeof m==="object"){const b=E("div","mini");
+  b.append(E("span","lab","Minimizer"),E("span","mono",m.units_before+" to "+m.units_after+" units in "+m.runs_used+" runs"),
+   E("span","lab","Proven minimal: "+(m.proven_minimal?"yes":"no")+". Budget exhausted: "+(m.budget_exhausted?"yes":"no")+"."));
+  $("#mini").appendChild(b)}
+ (Array.isArray(d.warnings)?d.warnings:[]).filter(w=>!/SIMULATED TEST/i.test(String(w))).forEach(w=>$("#warn").appendChild(E("li",null,w)));
+ const meta=$("#meta"),mr=[["run",d.run_id],["mode",d.execution_mode],["adapter",d.adapter],["model",d.model],["time to verdict",d.time_to_verdict_s!=null?d.time_to_verdict_s+"s":null]].filter(r=>r[1]!=null&&r[1]!=="");
+ clear(meta);mr.forEach(r=>meta.append(E("dt",null,r[0]),E("dd",null,r[1])));meta.hidden=!mr.length;
+ if(!st.base){badge("#bb","No result","idle");const b=$("#bbody");clear(b);b.appendChild(E("p","dim","The baseline result was not received."))}
+ setRail(0,"all");$("#now").textContent="Verdict delivered";$("#dl").disabled=false;finish()}
+function finish(){st.busy=false;clearInterval(st.tick);clearTimeout(st.slow);if(st.es)st.es.close();$("#go").disabled=false;$("#slow").hidden=true}
+function fail(msg,detail){if(!st.busy)return;finish();
+ const e=$("#err");clear(e);e.append(E("b",null,"Scan failed"),E("span",null,msg));if(detail)e.appendChild(E("code","mono",detail));e.hidden=false;
+ const i=[...rail.children].findIndex(li=>li.dataset.s==="active");setRail(i<0?0:i,"halt");
+ $("#now").textContent="Halted. See the error in the Igor panel.";badge("#ib","No result","idle");
+ const w=$("#tl").querySelector(".wait");if(w)w.textContent="No events were recorded before the scan stopped.";
+ if(!st.base){badge("#bb","No result","idle");const b=$("#bbody");clear(b);b.appendChild(E("p","dim","The scan stopped before the baseline finished."))}}
 
-      <div class="dash-extra">
-        <div class="panel">
-          <h2 class="panel-title">How it works</h2>
-          <ol class="steps">
-            <li><div><strong>Describe it</strong><span>Write what you see or feel, in your own words.</span></div></li>
-            <li><div><strong>Answer a few questions</strong><span>Short questions help narrow it down.</span></div></li>
-            <li><div><strong>Read an honest explanation</strong><span>Plain advice, and a routine with reminders if you want one.</span></div></li>
-          </ol>
-        </div>
+/* ---------- scan ---------- */
+function start(repo){repo=repo.trim();if(!repo||st.busy)return;
+ if(st.es)st.es.close();
+ st={busy:true,es:null,report:null,evs:0,base:false,t0:Date.now()};
+ setRail(-1);$("#now").textContent="Connecting\u2026";$("#slow").hidden=true;$("#err").hidden=true;
+ ["#tl","#cul","#mini","#warn","#meta","#bbody"].forEach(s=>clear($(s)));$("#meta").hidden=true;
+ $("#tl").appendChild(E("li","wait","Waiting for the first event\u2026"));
+ $("#bbody").appendChild(E("p","dim","Keyword scan running\u2026"));
+ badge("#bb","Running","run");badge("#ib","Running","run");sim(H.mock===true?"mock":"");
+ $("#go").disabled=true;clock();st.tick=setInterval(clock,1000);
+ st.slow=setTimeout(()=>{if(st.busy)$("#slow").hidden=false},300000);
+ const es=st.es=new EventSource("/api/scan?repo="+encodeURIComponent(repo));
+ const on=(n,f)=>es.addEventListener(n,e=>{let d={};try{d=JSON.parse(e.data)}catch(x){}f(d)});
+ on("status",d=>{$("#now").textContent=d.msg||""});
+ on("step",d=>{const i=STEPS.findIndex(s=>s[0]===d.step);if(i>=0)setRail(i);$("#now").textContent=d.msg||(i>=0?STEPS[i][1]:"")});
+ on("baseline",baseline);on("igor_event",entry);on("report",rep);
+ es.addEventListener("error",e=>{
+  if(typeof e.data==="string"){let d={};try{d=JSON.parse(e.data)}catch(x){}fail(d.msg||"The scan failed.",d.detail)}
+  else if(st.busy)fail("The connection to the scanner was lost.","The stream closed before a report arrived.")})}
 
-        <div class="trust">
-          <div class="trust-item">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/><path d="M4 4l16 16"/></svg>
-            <div><strong>No account</strong><span>Nothing to sign up for.</span></div>
-          </div>
-          <div class="trust-item">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="12" cy="12" r="3.2"/><path d="M4 4l16 16"/></svg>
-            <div><strong>No photos, no ads</strong><span>You only type what you want to share.</span></div>
-          </div>
-          <div class="trust-item">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-            <div><strong>Stays on this device</strong><span>Your name, age and plan stay on this device.</span></div>
-          </div>
-        </div>
-      </div>
-
-      <footer class="foot">
-        <p class="muted small">No account. Your name, age and plan stay on this device.</p>
-        <p id="foot-disclaimer" class="muted small"></p>
-        <a href="#" id="delete-data" class="link small">Delete my data</a>
-      </footer>
-    </main>
-  </section>
-
-  <!-- SCREEN 4: RESULT -->
-  <section id="screen-result" class="screen" aria-label="Result" hidden>
-    <main class="wrap result-wrap" id="result-root"></main>
-  </section>
-
-  <!-- ERROR: DATA FILE DID NOT LOAD -->
-  <section id="screen-error" class="screen" aria-labelledby="error-title" hidden>
-    <main class="wrap narrow">
-      <h1 id="error-title" tabindex="-1">Something did not load</h1>
-      <div class="card error-card">
-        <p>These files could not be loaded:</p>
-        <ul id="error-files"></ul>
-        <p class="muted small">Check that they sit in the same folder as index.html, then reload the page.</p>
-      </div>
-    </main>
-  </section>
-
-  <script src="data-core.js?v=4"></script>
-  <script src="data-1.js?v=4"></script>
-  <script src="data-2.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+$("#f").onsubmit=e=>{e.preventDefault();start($("#repo").value)};
+document.querySelectorAll("[data-repo]").forEach(b=>b.onclick=()=>{$("#repo").value=b.dataset.repo;start(b.dataset.repo)});
+$("#dl").onclick=()=>{if(!last)return;
+ const u=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:"application/json"}));
+ const a=E("a");a.href=u;a.download="igor-report-"+String(last.run_id||"scan").replace(/[^\w.-]/g,"_")+".json";
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+health();
+})();
+</script>
 </body>
 </html>
