@@ -91,8 +91,7 @@
         node.classList.remove('is-entering');
       }
     });
-    document.body.classList.toggle('no-topbar',
-      id === 'screen-intro' || id === 'screen-error' || id === 'screen-safety');
+    document.body.classList.toggle('no-topbar', id === 'screen-intro' || id === 'screen-error');
     if (id !== 'screen-plan') clearNudge();
     window.scrollTo(0, 0);
     if (id !== 'screen-intro') {
@@ -1548,6 +1547,17 @@
     });
   }
 
+  function setupStartAgain() {
+    var a = document.getElementById('start-again');
+    if (!a) return;
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      resetUiState();
+      if (getProfile().name) goDashboard();
+      else showScreen('screen-age');
+    });
+  }
+
   /* ---------- Init ---------- */
   function init() {
     purgeExpiredPlan();
@@ -1563,6 +1573,7 @@
     setupDashboard();
     setupDeleteDialog();
     setupBrand();
+    setupStartAgain();
     refreshReminderLoop();
 
     if (!lsGet(KEY_INTRO)) {

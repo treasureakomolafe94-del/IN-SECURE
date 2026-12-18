@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F6F4EF">
-  <title>In Secure</title>
+  <title>In Secure: private skin, hair and body information</title>
+  <meta name="description" content="A free, private website for young people in Nigeria. Describe a skin, hair or body worry and get plain, honest information. No login, no photos, no ads.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%235E8C86'/%3E%3Cpath d='M11 14v-2.5a5 5 0 0 1 10 0V14' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'/%3E%3Crect x='8.5' y='14' width='15' height='10.5' rx='3' fill='none' stroke='white' stroke-width='1.8'/%3E%3Ccircle cx='16' cy='19' r='1.5' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 
@@ -14,7 +15,7 @@
   <div id="boot-error" hidden style="margin:1.25rem;padding:1rem;background:#fff;border:1.5px solid #E6D5CE;border-radius:14px;color:#2A2E37;font-family:system-ui,sans-serif;line-height:1.5">
     <strong>The page did not start.</strong>
     <p id="boot-error-msg" style="margin:.5rem 0 0;font-size:.9rem"></p>
-    <p style="margin:.5rem 0 0;font-size:.85rem;color:#6B7280">Try a hard reload (Ctrl+Shift+R). If it stays blank, open the browser console (F12) and check the red message.</p>
+    <p style="margin:.5rem 0 0;font-size:.875rem;color:#6B7280">Try a hard reload (Ctrl+Shift+R). If it stays blank, open the browser console (F12) and check the red message.</p>
   </div>
   <script>
     (function () {
@@ -49,10 +50,13 @@
         </svg>
         <span class="brand-word"><span class="b-in">In</span> Secure</span>
       </button>
-      <span class="pill">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-        Private<span class="pill-long">&nbsp;on this device</span>
-      </span>
+      <div class="topbar-right">
+        <span class="pill">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          Private<span class="pill-long">&nbsp;on this device</span>
+        </span>
+        <a href="#" id="start-again" class="link start-again">Start again</a>
+      </div>
     </div>
   </header>
 
@@ -160,12 +164,12 @@
 
   <!-- SCREEN 4: RESULT -->
   <section id="screen-result" class="screen" aria-label="Result" hidden>
-    <main class="wrap result-wrap" id="result-root"></main>
+    <main class="wrap result-wrap" id="result-root" aria-live="polite"></main>
   </section>
 
   <!-- SCREEN 5: ROUTINE PLAN -->
   <section id="screen-plan" class="screen" aria-label="Routine" hidden>
-    <main class="wrap result-wrap" id="plan-root"></main>
+    <main class="wrap result-wrap" id="plan-root" aria-live="polite"></main>
   </section>
 
   <!-- SCREEN 6: ROUTINE END -->
@@ -211,6 +215,6 @@
   <script src="data-core.js?v=4"></script>
   <script src="data-1.js?v=4"></script>
   <script src="data-2.js?v=4"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
