@@ -20,4 +20,4 @@ The app never diagnoses. It says "most likely" and "also possible".
 - Data is stored only on the person's device. Clearing browser data, or using another phone or browser, starts fresh.
 - In Secure is educational information only. It is not a diagnosis or medical advice. If you are worried, see a doctor or go to a clinic.
 
-##vercel link - https://in-secure.vercel.app/
+## vercel link: https://in-secure.vercel.app/
