@@ -342,9 +342,39 @@
     return (' ' + normText + ' ').indexOf(' ' + p + ' ') !== -1;
   }
 
-  // STUB: AI tagger. Returns null for now. Later: an array of tag ids or an object {tagId: certainty}.
+  // AI tagger. Resolves to {tags:{id:1|0.5}, redFlag, distress}, or null (fallback to local tagger).
   function aiTags(text) {
-    return null;
+    if (typeof fetch !== 'function' || String(text).length > 600) return Promise.resolve(null);
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer;
+    var timeout = new Promise(function (resolve) {
+      timer = setTimeout(function () {
+        if (ctrl) ctrl.abort();
+        resolve(null);
+      }, 7000);
+    });
+    var request = fetch('/api/understand', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text }),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (r) {
+      if (!r.ok) return null;
+      return r.json();
+    }).then(function (d) {
+      if (!d || d.fallback || !Array.isArray(d.tags)) return null;
+      var tags = {};
+      d.tags.forEach(function (t) {
+        if (!t || typeof t.id !== 'string') return;
+        var v = t.certainty === 'clear' ? 1 : t.certainty === 'unsure' ? 0.5 : 0;
+        if (v > 0) tags[t.id] = Math.max(tags[t.id] || 0, v);
+      });
+      return { tags: tags, redFlag: d.redFlag === true, distress: d.distress === true };
+    }).catch(function () { return null; });
+    return Promise.race([request, timeout]).then(function (res) {
+      clearTimeout(timer);
+      return res;
+    });
   }
 
   function localTags(text) {
@@ -603,15 +633,38 @@
     renderMatchResult(ranked);
   }
 
+  var matchToken = 0;
+
   function proceedMatch(text) {
-    match = { text: text, tags: {}, asked: [] };
-    match.tags = mergeTags(localTags(text), aiTags(text));
-    runMatch();
+    var token = ++matchToken;
+    var seenRedFlag = checkSafety(text) === 'redflag';
+    var btn = document.getElementById('describe-continue');
+
+    var card = el('section', 'card result-card');
+    var msg = el('p', '', 'Reading your description...');
+    msg.setAttribute('role', 'status');
+    card.appendChild(msg);
+    placeInMatch(card);
+    if (btn) btn.disabled = true;
+
+    aiTags(text).catch(function () { return null; }).then(function (ai) {
+      if (token !== matchToken) return;
+      if (btn) btn.disabled = false;
+      if (ai && ai.distress) { showDistress(); return; }
+      function go() {
+        match = { text: text, tags: {}, asked: [] };
+        match.tags = mergeTags(localTags(text), ai ? ai.tags : null);
+        runMatch();
+      }
+      if (ai && ai.redFlag && !seenRedFlag) { renderRedFlag(go); return; }
+      go();
+    });
   }
 
   function startMatch() {
     var input = describeInput();
     var text = input ? input.value.trim() : '';
+    matchToken++;
     matchRoot().textContent = '';
     if (!text) { if (input) input.focus(); return; }
     handleTypedText(text, proceedMatch); // checkSafety runs here, before any matching
