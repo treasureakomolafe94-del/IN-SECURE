@@ -19,7 +19,8 @@ window.IS_CORE = {
       minScore: 2,
       highShare: 0.5,
       alsoPossibleShare: 0.2,
-      maxQuestions: 3
+      maxQuestions: 3,
+      starterQuestions: ["q_location", "q_oily", "q_dry"]
     }
   },
   tags: [
@@ -174,7 +175,11 @@ window.IS_CORE = {
     "spreading redness",
     "eye pain",
     "can't see",
-    "vision",
+    "blurry vision",
+    "blurred vision",
+    "double vision",
+    "vision loss",
+    "vision changes",
     "severe pain",
     "bleeding",
     "fainted",
@@ -198,7 +203,18 @@ window.IS_CORE = {
     "wish i wasn't alive",
     "don't want to be here",
     "can't go on",
-    "hate myself so much"
+    "hate myself so much",
+    "kil myself",
+    "kill my self",
+    "end it all",
+    "take my life",
+    "give up on life",
+    "i wan die",
+    "i no wan live",
+    "i feel lifeless",
+    "i feel hopeless",
+    "i feel worthless",
+    "i feel empty inside"
   ],
   messages: {
     redFlag: "What you describe can need medical care soon. Please see a doctor or go to a clinic. If you struggle to breathe or swallow, or swelling is spreading fast, go to the nearest hospital or call the emergency number now.",

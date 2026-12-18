@@ -13,9 +13,12 @@
 
   function missingFiles() {
     var out = [];
-    if (!window.IS_CORE) out.push('data-core.js');
-    if (!Array.isArray(window.IS_CONCERNS_1)) out.push('data-1.js');
-    if (!Array.isArray(window.IS_CONCERNS_2)) out.push('data-2.js');
+    var c = window.IS_CORE;
+    var coreOk = !!c && !!c.config && !!c.config.matching && !!c.config.emergencyNumber &&
+      Array.isArray(c.tags) && Array.isArray(c.questions) && !!c.messages;
+    if (!coreOk) out.push('data-core.js');
+    if (!Array.isArray(window.IS_CONCERNS_1) || !window.IS_CONCERNS_1.length) out.push('data-1.js');
+    if (!Array.isArray(window.IS_CONCERNS_2) || !window.IS_CONCERNS_2.length) out.push('data-2.js');
     return out;
   }
 
@@ -46,16 +49,18 @@
     } catch (e) { /* storage unavailable */ }
   }
 
+  var profileMem = {}; // in-memory copy, used when localStorage is blocked
   function getProfile() {
     var raw = lsGet(KEY_PROFILE);
-    if (!raw) return {};
+    if (!raw) return Object.assign({}, profileMem);
     try {
       var p = JSON.parse(raw);
-      return p && typeof p === 'object' ? p : {};
-    } catch (e) { return {}; }
+      return p && typeof p === 'object' ? p : Object.assign({}, profileMem);
+    } catch (e) { return Object.assign({}, profileMem); }
   }
   function saveProfile(patch) {
     var p = Object.assign(getProfile(), patch);
+    profileMem = Object.assign({}, p);
     lsSet(KEY_PROFILE, JSON.stringify(p));
     return p;
   }
@@ -92,6 +97,7 @@
       }
     });
     document.body.classList.toggle('no-topbar', id === 'screen-intro' || id === 'screen-error');
+    if (id !== 'screen-dashboard') cancelPendingMatch();
     if (id !== 'screen-plan') clearNudge();
     window.scrollTo(0, 0);
     if (id !== 'screen-intro') {
@@ -343,7 +349,8 @@
 
   // AI tagger. Resolves to {tags:{id:1|0.5}, redFlag, distress}, or null (fallback to local tagger).
   function aiTags(text) {
-    if (typeof fetch !== 'function' || String(text).length > 600) return Promise.resolve(null);
+    if (typeof fetch !== 'function') return Promise.resolve(null);
+    text = String(text).slice(0, 600);
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer;
     var timeout = new Promise(function (resolve) {
@@ -407,9 +414,13 @@
       var w = c.tagWeights || {};
       var gate = Object.keys(w).some(function (t) { return w[t] === 3 && tags[t] > 0; });
       if (!gate) return;
-      var score = 0;
-      Object.keys(tags).forEach(function (t) { if (w[t]) score += w[t] * tags[t]; });
-      if (score < min) return;
+      var score = 0, base = 0;
+      Object.keys(tags).forEach(function (t) {
+        if (!w[t]) return;
+        score += w[t] * tags[t];
+        if (tags[t] > 0) base += w[t]; // unsure tags (0.5) still make a concern a candidate
+      });
+      if (base < min) return;
       list.push({ concern: c, score: score });
     });
     var total = list.reduce(function (s, x) { return s + x.score; }, 0);
@@ -444,11 +455,30 @@
   }
 
   /* ---------- Safety layer (runs before any matching) ---------- */
+  var LOW_MOOD_SOLO = ['lifeless', 'empty', 'hopeless', 'worthless', 'numb'];
+  var NEGATORS = ['no', 'not', 'without', 'never', 'nor', 'don', 'didn', 'doesn', 'haven', 'hasn', 'isn'];
+
+  // One-word phrases such as "fever" do not count when a negator comes just before them ("no fever").
+  function hasPhraseUnnegated(norm, phrase) {
+    var p = normalizeText(phrase);
+    if (!p) return false;
+    if (p.indexOf(' ') !== -1) return hasPhrase(norm, p);
+    var words = norm.split(' ');
+    for (var i = 0; i < words.length; i++) {
+      if (words[i] !== p) continue;
+      var before = words.slice(Math.max(0, i - 3), i);
+      var negated = before.some(function (w) { return NEGATORS.indexOf(w) !== -1; });
+      if (!negated) return true;
+    }
+    return false;
+  }
+
   function checkSafety(text) {
     var norm = normalizeText(text);
     var hit = function (arr) {
-      return hasList(arr) && arr.some(function (p) { return hasPhrase(norm, p); });
+      return hasList(arr) && arr.some(function (p) { return hasPhraseUnnegated(norm, p); });
     };
+    if (LOW_MOOD_SOLO.indexOf(norm) !== -1) return 'distress';
     if (hit(DATA.distressPhrases)) return 'distress';
     if (hit(DATA.redFlagPhrases)) return 'redflag';
     return 'ok';
@@ -618,10 +648,30 @@
     placeInMatch(card);
   }
 
+  // When nothing matched yet, ask the broad questions listed in data-core.js first.
+  function starterQuestion() {
+    var m = DATA.config.matching || {};
+    var ids = hasList(m.starterQuestions) ? m.starterQuestions : ['q_location', 'q_oily', 'q_dry'];
+    var qs = DATA.questions || [];
+    for (var i = 0; i < ids.length; i++) {
+      if (match.asked.indexOf(ids[i]) !== -1) continue;
+      var q = qs.filter(function (x) { return x && x.id === ids[i]; })[0];
+      if (q) return q;
+    }
+    return null;
+  }
+
   function runMatch() {
     var ranked = scoreConcerns(match.tags);
-    if (!ranked.length) { renderNoMatch(); return; }
     var m = DATA.config.matching;
+    if (!ranked.length) {
+      if (match.asked.length < m.maxQuestions) {
+        var s = starterQuestion();
+        if (s) { renderQuestion(s); return; }
+      }
+      renderNoMatch();
+      return;
+    }
     var top = ranked[0];
     var second = ranked[1] || null;
     var unsure = top.share < 0.75 || (second && second.share >= m.alsoPossibleShare);
@@ -633,6 +683,17 @@
   }
 
   var matchToken = 0;
+  var matchPending = false;
+
+  // Forget an AI reply that is still on its way (the person left the dashboard or started again).
+  function cancelPendingMatch() {
+    if (!matchPending) return;
+    matchPending = false;
+    matchToken++;
+    var btn = document.getElementById('describe-continue');
+    if (btn) btn.disabled = false;
+    matchRoot().textContent = '';
+  }
 
   function proceedMatch(text) {
     var token = ++matchToken;
@@ -645,9 +706,11 @@
     card.appendChild(msg);
     placeInMatch(card);
     if (btn) btn.disabled = true;
+    matchPending = true;
 
     aiTags(text).catch(function () { return null; }).then(function (ai) {
       if (token !== matchToken) return;
+      matchPending = false;
       if (btn) btn.disabled = false;
       if (ai && ai.distress) { showDistress(); return; }
       function go() {
@@ -664,8 +727,17 @@
     var input = describeInput();
     var text = input ? input.value.trim() : '';
     matchToken++;
+    matchPending = false;
     matchRoot().textContent = '';
-    if (!text) { if (input) input.focus(); return; }
+    if (!text) {
+      var card = el('section', 'card result-card');
+      var note = el('p', '', 'Write a few words first, such as where it is and what it looks like.');
+      note.setAttribute('role', 'status');
+      card.appendChild(note);
+      placeInMatch(card);
+      if (input) input.focus();
+      return;
+    }
     handleTypedText(text, proceedMatch); // checkSafety runs here, before any matching
   }
 
@@ -889,7 +961,7 @@
       startDate: start,
       days: days,
       retention: retention,
-      expiresAt: retention === 'plan' ? parseDate(addDays(start, days)).getTime() : null,
+      expiresAt: retention === 'plan' ? parseDate(addDays(start, days + 1)).getTime() : null,
       done: {},
       reminders: reminders || defaultReminders()
     };
@@ -1090,18 +1162,21 @@
     if (!cp) { openPlan(); return; }
     var plan = cp.plan, c = cp.concern;
     var info = dayInfo(plan);
-    if (info.over || info.date !== planView.date) { openPlan(); return; } // a new day began while the page was open
+    var date = planView.date || info.date; // the day the person is looking at, even if midnight has passed
+    var dayN = daysBetween(plan.startDate, date) + 1;
+    if (dayN < 1 || dayN > plan.days) { openPlan(); return; }
 
-    var d = plan.done[info.date] || (plan.done[info.date] = {});
+    var d = plan.done[date] || (plan.done[date] = {});
     var arr = Array.isArray(d[key]) ? d[key] : (d[key] = []);
     var n = planItems(c, key).length;
     while (arr.length < n) arr.push(false);
     arr[idx] = !!checked;
     savePlan(plan); // every tick is saved at once
 
-    updatePlanProgress(plan, c, info.date);
-    if (info.n === plan.days && dayComplete(plan, c, info.date)) { openEnd(); return; }
-    if (checked) showNudge(info.n);
+    updatePlanProgress(plan, c, date);
+    if (dayN === plan.days && dayComplete(plan, c, date)) { openEnd(); return; }
+    if (info.over) { openPlan(); return; }
+    if (checked) showNudge(dayN);
   }
 
   /* ---------- Plan: end screen, goodbye, wipe ---------- */
@@ -1150,6 +1225,7 @@
 
   function wipeAllData() {
     lsWipeAll();
+    profileMem = {};
     planMem = null;
     remFired = {};
     refreshReminderLoop();
@@ -1157,6 +1233,7 @@
   }
 
   function resetUiState() {
+    cancelPendingMatch();
     selectedAge = null;
     activeGroup = null;
     dashScroll = 0;
@@ -1253,7 +1330,18 @@
     if (!slot) return;
     slot.textContent = '';
     var cp = currentPlan();
-    if (!cp || planFinished(cp.plan, cp.concern)) return;
+    if (!cp) return;
+    if (planFinished(cp.plan, cp.concern)) {
+      var fc = el('section', 'card today-card');
+      fc.appendChild(el('h2', '', 'Your routine is finished'));
+      fc.appendChild(el('p', 'today-sub', cp.concern.name || ''));
+      var see = el('button', 'btn btn-primary', 'See what is next');
+      see.type = 'button';
+      see.addEventListener('click', openPlan);
+      fc.appendChild(see);
+      slot.appendChild(fc);
+      return;
+    }
     var plan = cp.plan, c = cp.concern;
     var info = dayInfo(plan);
     var k = dayCounts(plan, c, info.date);
