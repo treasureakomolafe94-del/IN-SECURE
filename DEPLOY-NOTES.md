@@ -67,7 +67,7 @@ Use your own Vercel address, with one slash before api:
 2. Upload the changed files to GitHub.
 3. Vercel redeploys by itself. It takes about a minute.
 
-In index.html the script and style links end in ?v= and a number. When you change that file, raise its number by one so phones do not show an old copy. Current numbers: styles.css v=6, data-core.js v=6, data-1.js v=4, data-2.js v=5, matcher.js v=1, app.js v=8.
+In index.html the script and style links end in ?v= and a number. When you change that file, raise its number by one so phones do not show an old copy. Current numbers: styles.css v=7, data-core.js v=7, data-1.js v=4, data-2.js v=5, matcher.js v=2, app.js v=9.
 
 ## Where to change things
 
@@ -76,7 +76,10 @@ In index.html the script and style links end in ?v= and a number. When you chang
 - Worries you do not cover (shows "not covered yet"): outOfScopePhrases in data-core.js.
 - Questions and what each answer adds: questions in data-core.js. Options can use add (tags), boost (a concern id or "group:Face") and sub (lowers a concern).
 - How sure the app must be before it stops asking: config.matching in data-core.js (strongScore, weakScore, leadRatio, maxQuestions).
-- The AI's concern list: CONCERNS and TAGS at the top of api/understand.js. If you add or rename a concern or tag, change it there too.
+- The AI's concern list: CONCERNS, TAGS, AREAS and CONCERN_WHERE at the top of api/understand.js. If you add or rename a concern, tag or body area, change it there too.
+- Body areas: `areaWords` (words that name an area) and `concernAreas` (where each concern can show up) in data-core.js. A concern that does not appear in the area the person named is marked down, and can never be shown as the confident answer.
+- When a question may be asked: each question in data-core.js can have `needs` (a tag must already be present), `skipIfTags`, `skipIfArea` and `areasAny` (areas it makes sense for). Add these to every new question, so it is only asked when it fits what the person wrote.
+- When nothing fits after the questions, the app says "I could not match that" (`cantMatch` in data-core.js messages) instead of guessing.
 - Advice text: data-1.js and data-2.js only.
 
 ## Tests
@@ -87,6 +90,7 @@ Run these on your computer before uploading (needs Node.js):
     SET=holdout2.js node tests/run.js
     node tests/api.test.js
     npm i jsdom && node tests/ui.test.js
+    node tests/relevance.js
     node tests/live.js https://in-secure.vercel.app
 
 Add every phrase that fails in real use to tests/phrases.js, and add its words to `phrases` in data-core.js.

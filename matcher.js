@@ -142,7 +142,17 @@
       var words = phraseWords(p);
       if (words.length) { words.forEach(function (x) { VOCAB[x] = 1; }); oos.push(words); }
     });
-    IDX = { phrases: phrases, tagPhrases: tagPhrases, oos: oos };
+    var areaPhrases = [];
+    var aw = DATA.areaWords || {};
+    Object.keys(aw).forEach(function (area) {
+      (aw[area] || []).forEach(function (w) {
+        var words = phraseWords(w);
+        if (!words.length) return;
+        words.forEach(function (x) { VOCAB[x] = 1; });
+        areaPhrases.push({ area: area, words: words });
+      });
+    });
+    IDX = { phrases: phrases, tagPhrases: tagPhrases, oos: oos, areaPhrases: areaPhrases };
   }
 
   /* ---------- Reading the text ---------- */
@@ -153,6 +163,16 @@
       if (out[tp.id]) return;
       var span = findSpan(toks, tp.words);
       if (span && !negated(toks, span)) out[tp.id] = 1;
+    });
+    return out;
+  }
+
+  // Body areas named in the text, such as face, limbs or back_chest. Empty when the text names none.
+  function localAreas(text) {
+    var toks = tokenize(text), out = {};
+    IDX.areaPhrases.forEach(function (ap) {
+      if (out[ap.area]) return;
+      if (findSpan(toks, ap.words)) out[ap.area] = 1;
     });
     return out;
   }
@@ -173,7 +193,17 @@
   }
 
   function newState(text) {
-    return { text: text || '', tags: {}, aiConcerns: {}, boosts: {}, subs: {}, asked: [], outOfScope: false };
+    return { text: text || '', tags: {}, areas: {}, aiConcerns: {}, boosts: {}, subs: {}, asked: [], outOfScope: false };
+  }
+
+  function hasKeys(o) { return !!o && Object.keys(o).length > 0; }
+
+  // True when the person named no area, the concern fits any area, or one named area is where it shows up.
+  function fitsArea(id, areas) {
+    if (!hasKeys(areas)) return true;
+    var allowed = ((DATA.concernAreas || {})[id]);
+    if (!allowed || !allowed.length) return true;
+    return allowed.some(function (a) { return !!areas[a]; });
   }
 
   /* ---------- Scoring: all concerns, every time, no strong-tag gate ---------- */
@@ -192,9 +222,12 @@
       // Tags and phrases often come from the same words, so the weaker one only adds a little.
       var s = Math.max(tagScore, phraseScore) + (c.overlapShare || 0.4) * Math.min(tagScore, phraseScore);
       s += (m.aiConcerns[id] || 0) * (c.aiWeight || 5);
+      // A concern that does not appear in the body area the person named is a poor fit, however many words match.
+      var mismatch = !fitsArea(id, m.areas);
+      if (mismatch) s *= (c.areaPenalty || 0.35);
       s += (m.boosts[id] || 0) + (m.boosts['group:' + concern.group] || 0);
       s -= (m.subs[id] || 0);
-      return { concern: concern, score: Math.max(0, Math.round(s * 100) / 100) };
+      return { concern: concern, score: Math.max(0, Math.round(s * 100) / 100), areaMismatch: mismatch };
     });
     list.sort(function (a, b) { return b.score - a.score; });
     var total = list.reduce(function (t, x) { return t + x.score; }, 0);
@@ -204,7 +237,7 @@
 
   function isStrong(ranked) {
     var c = cfg(), top = ranked[0], second = ranked[1];
-    return !!top && top.score >= c.strongScore && (!second || second.score <= c.leadRatio * top.score);
+    return !!top && !top.areaMismatch && top.score >= c.strongScore && (!second || second.score <= c.leadRatio * top.score);
   }
 
   /* ---------- Picking the question that best separates the leaders ---------- */
@@ -236,23 +269,43 @@
     return Object.keys(leaders).length * 10 + spread;
   }
 
+  function hasAnyTag(m, list) {
+    return (list || []).some(function (t) { return m.tags[t] > 0; });
+  }
+
+  // A question is only asked when it makes sense for what the person actually wrote.
+  function eligible(q, m) {
+    if (m.asked.indexOf(q.id) !== -1 || !Array.isArray(q.options) || !q.options.length) return false;
+    if (q.skipIfArea && hasKeys(m.areas)) return false;
+    if (q.skipIfTags && hasAnyTag(m, q.skipIfTags)) return false;
+    if (q.needs && !hasAnyTag(m, q.needs)) return false;
+    if (q.areasAny && hasKeys(m.areas) && !q.areasAny.some(function (a) { return !!m.areas[a]; })) return false;
+    return true;
+  }
+
+  function pickStarter(m) {
+    var qs = DATA.questions || [], ids = cfg().starterQuestions || [];
+    for (var i = 0; i < ids.length; i++) {
+      var s = qs.filter(function (q) { return q.id === ids[i] && eligible(q, m); })[0];
+      if (s) return s;
+    }
+    return null;
+  }
+
   function pickQuestion(m, ranked) {
     var qs = DATA.questions || [];
-    function open(q) { return m.asked.indexOf(q.id) === -1 && Array.isArray(q.options) && q.options.length; }
     var top = ranked[0] ? ranked[0].score : 0;
-    if (top <= 0) {
-      var ids = cfg().starterQuestions || [];
-      for (var i = 0; i < ids.length; i++) {
-        var s = qs.filter(function (q) { return q.id === ids[i] && open(q); })[0];
-        if (s) return s;
-      }
-      return null;
+    // Little evidence: ask a broad question about what they see, instead of splitting hairs between weak guesses.
+    if (top < (cfg().weakScore || 1.5)) {
+      var s0 = pickStarter(m);
+      if (s0) return s0;
     }
+    if (top <= 0) return null;
     var cands = ranked.filter(function (x) { return x.score >= 0.4 * top; }).slice(0, 5);
     var candIds = cands.map(function (x) { return String(x.concern.id); });
     var best = null, bestV = 0;
     qs.forEach(function (q) {
-      if (!open(q)) return;
+      if (!eligible(q, m)) return;
       var rel = (q.relevantTo || []).map(String);
       if (!rel.some(function (r) { return candIds.indexOf(r) !== -1; })) return;
       var v = questionValue(q, cands);
@@ -280,10 +333,18 @@
     return !!m.outOfScope && m.asked.length === 0 && ranked[0].score < cfg().strongScore;
   }
 
+  // True when there was something to go on, but after the questions nothing fits well enough to show.
+  function isLost(m, ranked) {
+    var top = ranked[0] ? ranked[0].score : 0;
+    // "Had something to go on": a symptom word was read, or the score was never zero. Pure vagueness ("help") is not lost.
+    var heard = Object.keys(m.tags).some(function (t) { return m.tags[t] > 0; });
+    return top < cfg().weakScore && (top >= 0.5 || heard || !!m.outOfScope);
+  }
+
   // Decide what to show: 'strong', 'weak' or 'none', plus the cards.
   function shape(ranked) {
     var c = cfg(), top = ranked[0];
-    if (top.score >= c.strongScore) {
+    if (top.score >= c.strongScore && !top.areaMismatch) {
       return {
         mode: 'strong',
         items: [top].concat(ranked.slice(1, 3).filter(function (x) {
@@ -306,7 +367,7 @@
 
   var api = {
     init: init, norm: norm, stem: stem, tokenize: tokenize,
-    localTags: localTags, localOutOfScope: localOutOfScope,
+    localTags: localTags, localAreas: localAreas, localOutOfScope: localOutOfScope, isLost: isLost,
     newState: newState, scoreConcerns: scoreConcerns, isOutOfScope: isOutOfScope, isStrong: isStrong,
     pickQuestion: pickQuestion, applyAnswer: applyAnswer, shape: shape, optionDelta: optionDelta
   };

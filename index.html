@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#F6F4EF">
+  <meta name="theme-color" content="#FBF6F0">
   <title>In Secure: private skin, hair and body information</title>
   <meta name="description" content="A free, private website for young people in Nigeria. Describe a skin, hair or body worry and get plain, honest information. No login, no photos, no ads.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%235E8C86'/%3E%3Cpath d='M11 14v-2.5a5 5 0 0 1 10 0V14' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'/%3E%3Crect x='8.5' y='14' width='15' height='10.5' rx='3' fill='none' stroke='white' stroke-width='1.8'/%3E%3Ccircle cx='16' cy='19' r='1.5' fill='white'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
 
@@ -56,6 +56,10 @@
           Private<span class="pill-long">&nbsp;on this device</span>
         </span>
         <a href="#" id="start-again" class="link start-again">Start again</a>
+        <button type="button" id="top-back" class="top-back" hidden aria-label="Go back">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+          Back
+        </button>
       </div>
     </div>
   </header>
@@ -73,8 +77,8 @@
   <section id="screen-age" class="screen" aria-labelledby="age-title" hidden>
     <main class="wrap narrow">
       <div class="panel">
-        <h1 id="age-title" tabindex="-1">Confirm your age</h1>
-        <p class="lead">There is no age limit. Your age only helps me write advice that fits you.</p>
+        <h1 id="age-title" tabindex="-1">How old are you?</h1>
+        <p class="lead">No age limit here. It just helps me fit the advice to you.</p>
         <div id="age-grid" class="age-grid" role="group" aria-label="Choose your age"></div>
         <button id="age-confirm" class="btn btn-primary" type="button" disabled>Confirm</button>
       </div>
@@ -86,7 +90,7 @@
     <main class="wrap narrow">
       <div class="panel">
         <h1 id="name-title" tabindex="-1">What should I call you?</h1>
-        <p class="lead">A first name or a nickname is enough. It stays on this device.</p>
+        <p class="lead">A first name or nickname is plenty. It never leaves this device.</p>
         <label class="sr-only" for="name-input">Your name</label>
         <input id="name-input" class="field" type="text" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Your name">
         <button id="name-continue" class="btn btn-primary" type="button">Continue</button>
@@ -102,20 +106,20 @@
       <div class="dash">
 
         <div class="dash-side">
-          <h1 id="dash-title" class="hero-title" tabindex="-1">Welcome, <span id="dash-name">friend</span>.</h1>
-          <p class="hero-lead">Tell me what is on your mind, in your own words.</p>
-          <p class="hero-sub">You get a plain explanation, what helps, what does not, and when to see a doctor. Nothing here is a diagnosis.</p>
+          <h1 id="dash-title" class="hero-title" tabindex="-1">Hey, <span id="dash-name">friend</span>.</h1>
+          <p class="hero-lead">Tell me what’s going on, in your own words.</p>
+          <p class="hero-sub">You get a plain explanation, what helps, what doesn’t, and when to see a doctor. It’s information, not a diagnosis.</p>
 
           <div class="panel">
-            <label class="label" for="describe">Describe what you see or feel</label>
-            <textarea id="describe" class="field area" rows="5" maxlength="600" placeholder="For example: a big red spot on my cheek that showed up last week"></textarea>
+            <label class="label" for="describe">What’s bugging you?</label>
+            <textarea id="describe" class="field area" rows="5" maxlength="600" placeholder="e.g. a big red spot on my cheek that showed up last week"></textarea>
             <button id="describe-continue" class="btn btn-primary" type="button">Continue</button>
           </div>
         </div>
 
         <div class="dash-main">
           <div class="topics-head">
-            <h2 id="topics-title">Things people ask about</h2>
+            <h2 id="topics-title">Or tap something people ask about</h2>
             <span id="topic-count" class="count" aria-live="polite"></span>
           </div>
           <div id="chips" class="chips" role="group" aria-label="Filter by area">
@@ -132,9 +136,9 @@
         <div class="panel">
           <h2 class="panel-title">How it works</h2>
           <ol class="steps">
-            <li><div><strong>Describe it</strong><span>Write what you see or feel, in your own words.</span></div></li>
-            <li><div><strong>Answer a few questions</strong><span>Short questions help narrow it down.</span></div></li>
-            <li><div><strong>Read an honest explanation</strong><span>Plain advice, and a routine with reminders if you want one.</span></div></li>
+            <li><div><strong>Say what’s up</strong><span>Type it the way you’d tell a friend.</span></div></li>
+            <li><div><strong>Answer a couple of quick questions</strong><span>They help me narrow it down.</span></div></li>
+            <li><div><strong>Get the real answer</strong><span>Plain advice, plus a routine with reminders if you want one.</span></div></li>
           </ol>
         </div>
 
@@ -212,10 +216,10 @@
     </div>
   </div>
 
-  <script src="data-core.js?v=6"></script>
+  <script src="data-core.js?v=7"></script>
   <script src="data-1.js?v=4"></script>
   <script src="data-2.js?v=5"></script>
-  <script src="matcher.js?v=1"></script>
-  <script src="app.js?v=8"></script>
+  <script src="matcher.js?v=2"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

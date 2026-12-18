@@ -54,8 +54,17 @@ const TAGS = [
   ['puberty_changes', 'Body changes like voice, chest or periods']
 ];
 
+// Body areas. Keep in sync with areaWords and concernAreas in data-core.js.
+const AREAS = ['face', 'beard', 'eyes', 'lips', 'scalp', 'neck', 'underarm', 'back_chest', 'trunk', 'limbs', 'private'];
+const CONCERN_WHERE = {
+  '1': 'face, beard', '2': 'trunk', '4': 'face', '5': 'face, beard, back_chest, neck, limbs', '6': 'face, beard',
+  '8': 'eyes, face', '9': 'lips', '10': 'beard, neck, underarm, limbs, private, scalp', '11': 'back_chest',
+  '12': 'trunk, limbs, back_chest', '13': 'neck, underarm, limbs', '16': 'scalp'
+};
+
 const CONCERN_IDS = new Set(CONCERNS.map(function (c) { return c[0]; }));
 const TAG_IDS = new Set(TAGS.map(function (t) { return t[0]; }));
+const AREA_IDS = new Set(AREAS);
 const MAX_CHARS = 600;
 const TOTAL_BUDGET_MS = 8500;   // the app waits up to 9.5 s
 const FIRST_TRY_MS = 5000;
@@ -65,8 +74,11 @@ const SYSTEM_TEXT =
   'The writer is a teenager or young adult in Nigeria. Understand Nigerian English, Pidgin, slang, typos and indirect wording. ' +
   "Examples: 'belle' means belly; 'dey' means is or are; 'my face dey rough' means rough skin on the face; " +
   "'edges' means the hairline; 'mix cream' or 'toning' means skin-lightening cream; 'barbing' means a haircut. " +
-  'Return JSON only, in this shape: {"concerns":[{"id","certainty"}],"tags":[{"id","certainty"}],"outOfScope":false,"redFlag":false,"distress":false}. ' +
-  'concerns: up to 3 ids from allowed_concerns, most likely first. Choose the closest meaning even when the wording is vague. ' +
+  'Return JSON only, in this shape: {"concerns":[{"id","certainty"}],"tags":[{"id","certainty"}],"areas":[],"coverage":"good","outOfScope":false,"redFlag":false,"distress":false}. ' +
+  'concerns: up to 3 ids from allowed_concerns, most likely first. List a concern only when the text really describes it, in a body area where that concern appears (see the where column). ' +
+  'Do not force a match. Wrong guesses are worse than none. ' +
+  'areas: ids from allowed_areas for the body parts the text names, or [] if it names none. ' +
+  "coverage is 'good' when a listed concern clearly fits, 'partial' when the fit is loose, and 'none' when nothing in the list fits what is described (then concerns is empty). " +
   "certainty is 'clear' when the text clearly describes it, otherwise 'unsure'. " +
   'tags: ids from allowed_tags that the text states or strongly suggests. ' +
   'outOfScope is true only when the worry is about something none of the concerns cover (for example nose shape, teeth, ears, feet), and then concerns is empty. ' +
@@ -85,12 +97,13 @@ function scrub(text) {
 }
 
 function buildPrompt(clean) {
-  const concernLines = CONCERNS.map(function (c) { return c[0] + ' | ' + c[1] + ' | ' + c[2]; }).join('\n');
+  const concernLines = CONCERNS.map(function (c) { return c[0] + ' | ' + c[1] + ' | ' + c[2] + ' | where: ' + (CONCERN_WHERE[c[0]] || 'anywhere'); }).join('\n');
   const tagLines = TAGS.map(function (t) { return t[0] + ' | ' + t[1]; }).join('\n');
   const safeText = clean.replace(/<\/?\s*user_text\s*>/gi, ' ');
   return (
     '<allowed_concerns>\n' + concernLines + '\n</allowed_concerns>\n\n' +
     '<allowed_tags>\n' + tagLines + '\n</allowed_tags>\n\n' +
+    '<allowed_areas>\n' + AREAS.join(', ') + '\n</allowed_areas>\n\n' +
     '<user_text>\n' + safeText + '\n</user_text>'
   );
 }
@@ -114,13 +127,18 @@ function validate(raw) {
     return out;
   }
 
-  const concerns = pick(obj.concerns, CONCERN_IDS, 3);
+  const coverage = obj.coverage === 'none' || obj.coverage === 'partial' ? obj.coverage : 'good';
+  // 'none' means the model says nothing fits, so any concern it listed anyway is dropped.
+  const concerns = coverage === 'none' ? [] : pick(obj.concerns, CONCERN_IDS, 3);
   const tags = pick(obj.tags, TAG_IDS, 0);
-  const outOfScope = obj.outOfScope === true && concerns.length === 0;
+  const areas = Array.isArray(obj.areas)
+    ? obj.areas.filter(function (a, i, arr) { return typeof a === 'string' && AREA_IDS.has(a) && arr.indexOf(a) === i; }).slice(0, 4)
+    : [];
+  const outOfScope = (obj.outOfScope === true || coverage === 'none') && concerns.length === 0;
   const redFlag = obj.redFlag === true;
   const distress = obj.distress === true;
   if (!concerns.length && !tags.length && !outOfScope && !redFlag && !distress) return null;
-  return { concerns: concerns, tags: tags, outOfScope: outOfScope, redFlag: redFlag, distress: distress };
+  return { concerns: concerns, tags: tags, areas: areas, coverage: coverage, outOfScope: outOfScope, redFlag: redFlag, distress: distress };
 }
 
 async function callGemini(url, apiKey, clean, timeoutMs) {
@@ -197,4 +215,4 @@ module.exports = async function handler(req, res) {
   return res.status(200).json({ fallback: true, reason: attempt.fail });
 };
 
-module.exports._test = { scrub: scrub, validate: validate, buildPrompt: buildPrompt, CONCERNS: CONCERNS, TAGS: TAGS };
+module.exports._test = { scrub: scrub, validate: validate, buildPrompt: buildPrompt, CONCERNS: CONCERNS, TAGS: TAGS, AREAS: AREAS };

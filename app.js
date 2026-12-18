@@ -101,12 +101,25 @@
     document.body.classList.toggle('no-topbar', id === 'screen-intro' || id === 'screen-error');
     if (id !== 'screen-dashboard') cancelPendingMatch();
     if (id !== 'screen-plan') clearNudge();
+    var topBack = document.getElementById('top-back');
+    if (topBack) topBack.hidden = !(id === 'screen-result' || id === 'screen-plan' || id === 'screen-safety');
     window.scrollTo(0, 0);
     if (id !== 'screen-intro') {
       var h = document.querySelector('#' + id + ' h1');
       if (h) h.focus({ preventScroll: true });
     }
   }
+
+  // Top-right Back: presses the Back button already on the current screen
+  (function () {
+    var tb = document.getElementById('top-back');
+    if (!tb) return;
+    tb.addEventListener('click', function () {
+      var found = document.querySelectorAll('section.screen:not([hidden]) .result-actions .btn-secondary, section.screen:not([hidden]) #safety-root > .btn-secondary');
+      if (found.length) found[found.length - 1].click();
+      else goDashboard();
+    });
+  })();
 
   function nextScreenAfterIntro() {
     var p = getProfile();
@@ -321,6 +334,7 @@
       var b = el('button', 'concern-card');
       b.type = 'button';
       b.dataset.id = String(c.id);
+      if (hasText(c.group)) b.dataset.group = c.group;
       b.appendChild(iconBubble(c.slug, false));
       var t = el('span', 'ctext');
       t.appendChild(el('span', 'concern-name', c.name));
@@ -377,18 +391,22 @@
         if (window.console && console.info) console.info('In Secure: AI not used (' + (d.reason || 'unknown') + '), using built-in matching.');
         return null;
       }
-      function toMap(list) {
+      // An 'unsure' tag counts as half. An 'unsure' concern is only a hint, so it can never decide the answer alone.
+      function toMap(list, unsure) {
         var out = {};
         (Array.isArray(list) ? list : []).forEach(function (t) {
           if (!t || typeof t.id !== 'string') return;
-          var v = t.certainty === 'clear' ? 1 : 0.5;
+          var v = t.certainty === 'clear' ? 1 : unsure;
           out[t.id] = Math.max(out[t.id] || 0, v);
         });
         return out;
       }
+      var areas = {};
+      (Array.isArray(d.areas) ? d.areas : []).forEach(function (a) { if (typeof a === 'string') areas[a] = 1; });
       return {
-        tags: toMap(d.tags),
-        concerns: toMap(d.concerns),
+        tags: toMap(d.tags, 0.5),
+        concerns: toMap(d.concerns, 0.25),
+        areas: areas,
         outOfScope: d.outOfScope === true,
         redFlag: d.redFlag === true,
         distress: d.distress === true
@@ -572,10 +590,11 @@
     return p;
   }
 
-  function renderOutOfScope() {
+  function renderOutOfScope(key) {
+    var msgs = DATA.messages || {};
     var card = el('section', 'card result-card');
     card.appendChild(el('h2', '', 'Not covered yet'));
-    card.appendChild(el('p', '', (DATA.messages && DATA.messages.outOfScope) || ''));
+    card.appendChild(el('p', '', msgs[key || 'outOfScope'] || msgs.outOfScope || ''));
     var b = el('button', 'btn btn-secondary', 'Describe it differently');
     b.type = 'button';
     b.addEventListener('click', focusDescribe);
@@ -586,6 +605,12 @@
 
   function renderQuestion(q) {
     var card = el('section', 'card result-card');
+    var said = String(match.text || '').replace(/\s+/g, ' ').trim();
+    if (said) {
+      if (said.length > 48) said = said.slice(0, 47).replace(/\s+\S*$/, '') + '...';
+      var maxQ = (DATA.config.matching && DATA.config.matching.maxQuestions) || 3;
+      card.appendChild(el('p', 'q-context', 'You wrote \u201C' + said + '\u201D. Question ' + (match.asked.length + 1) + ' of up to ' + maxQ + '.'));
+    }
     card.appendChild(el('h2', '', q.text));
     var stack = el('div', 'option-stack');
     (q.options || []).forEach(function (opt) {
@@ -619,6 +644,9 @@
     var card = el('section', 'card result-card');
     card.appendChild(el('h2', '', shaped.mode === 'strong' ? (msgs.strong || 'It sounds like') : (shaped.mode === 'weak' ? 'Closest matches' : 'Where to start')));
     if (shaped.mode === 'weak' && hasText(msgs.weak)) card.appendChild(el('p', '', msgs.weak));
+    if (shaped.mode === 'weak' && shaped.items[0] && shaped.items[0].areaMismatch && hasText(msgs.areaMismatch)) {
+      card.appendChild(el('p', 'muted small', msgs.areaMismatch));
+    }
     if (shaped.mode === 'none' && hasText(msgs.none)) card.appendChild(el('p', '', msgs.none));
 
     function row(label, item) {
@@ -661,6 +689,7 @@
       var q = IS_MATCH.pickQuestion(match, ranked);
       if (q) { renderQuestion(q); return; }
     }
+    if (IS_MATCH.isLost(match, ranked)) { renderOutOfScope('cantMatch'); return; }
     renderMatchResult(ranked);
   }
 
@@ -698,7 +727,11 @@
       function go() {
         match = IS_MATCH.newState(text);
         match.tags = mergeTags(IS_MATCH.localTags(text), ai ? ai.tags : null);
-        if (ai) match.aiConcerns = ai.concerns || {};
+        match.areas = IS_MATCH.localAreas(text);
+        if (ai) {
+          match.aiConcerns = ai.concerns || {};
+          Object.keys(ai.areas || {}).forEach(function (a) { match.areas[a] = 1; });
+        }
         match.outOfScope = !!(ai && ai.outOfScope) || IS_MATCH.localOutOfScope(text);
         runMatch();
       }
@@ -786,6 +819,7 @@
     function add(node) { if (node) root.appendChild(node); }
 
     var head = el('div', 'result-head');
+    if (hasText(c.group)) head.dataset.group = c.group;
     head.appendChild(iconBubble(c.slug, true));
     var headText = el('div');
     var h1 = el('h1', '', c.name || '');
@@ -1029,6 +1063,7 @@
     var days = planDaysFor(c);
 
     var head = el('div', 'result-head');
+    if (hasText(c.group)) head.dataset.group = c.group;
     head.appendChild(iconBubble(c.slug, true));
     var headText = el('div');
     var h1 = el('h1', '', 'Your ' + days + '-day routine');
@@ -1103,6 +1138,7 @@
     planView.date = info.date;
 
     var head = el('div', 'result-head');
+    if (hasText(c.group)) head.dataset.group = c.group;
     head.appendChild(iconBubble(c.slug, true));
     var headText = el('div');
     var h1 = el('h1', '', 'Your ' + plan.days + '-day routine');

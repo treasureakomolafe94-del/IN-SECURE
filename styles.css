@@ -1,5 +1,5 @@
 :root {
-  --bg: #F6F4EF;
+  --bg: #FBF6F0;
   --card: #FFFFFF;
   --text: #2A2E37;
   --muted: #6B7280;
@@ -52,7 +52,7 @@ p { margin: 0 0 1rem; }
 /* ---------- Top bar and logo ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 20;
-  background: rgba(246, 244, 239, .92);
+  background: rgba(251, 246, 240, .92);
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
@@ -375,7 +375,7 @@ p { margin: 0 0 1rem; }
   position: fixed; left: 0; right: 0; bottom: 1rem; z-index: 30;
   margin: 0 auto; width: fit-content; max-width: calc(100% - 2.5rem);
   padding: .4rem .9rem; border-radius: 999px;
-  background: rgba(246, 244, 239, .96); border: 1px solid var(--line);
+  background: rgba(251, 246, 240, .96); border: 1px solid var(--line);
   color: var(--muted); font-size: .85rem; text-align: center; pointer-events: none;
 }
 .nudge:empty { display: none; }
@@ -451,4 +451,78 @@ img, svg { max-width: 100%; }
 @media (min-width: 640px) {
   .ask-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
   .concern-card { min-height: 140px; padding: 1.1rem; }
+}
+
+/* ---------- Question context line ---------- */
+.result-card .q-context { margin: 0 0 .5rem; font-size: .85rem; color: var(--muted); }
+
+
+/* ===== Soft Gen Z pass: pastel groups, pills, tap squish, top-right Back ===== */
+:root {
+  --peach: #FFE6D8;  --peach-deep: #A4492A;  --peach-line: #F6C9B2;
+  --mint:  #D9F1E5;  --mint-deep:  #2F6B52;  --mint-line:  #B5E0CB;
+  --lilac: #E9E1FA;  --lilac-deep: #5B46A0;  --lilac-line: #D0C3F0;
+  --bounce: cubic-bezier(.34, 1.56, .64, 1);
+}
+
+/* Group colours: each card, chip, icon and tag borrows its group's tint */
+[data-group="Face"]          { --tint: var(--peach); --tint-deep: var(--peach-deep); --tint-line: var(--peach-line); }
+[data-group="Skin and hair"] { --tint: var(--mint);  --tint-deep: var(--mint-deep);  --tint-line: var(--mint-line); }
+[data-group="Body"]          { --tint: var(--lilac); --tint-deep: var(--lilac-deep); --tint-line: var(--lilac-line); }
+
+.concern-card[data-group] { background: var(--tint); border-color: var(--tint-line); border-radius: 22px; box-shadow: none; }
+.concern-card[data-group]:hover { border-color: var(--tint-deep); box-shadow: 0 6px 16px rgba(42, 46, 55, .08); }
+.concern-card[data-group]:active { background: var(--tint); }
+.concern-card[data-group] .ci { background: rgba(255, 255, 255, .75); }
+.concern-card[data-group] .concern-icon { stroke: var(--tint-deep); }
+.concern-card[data-group] .concern-group { color: var(--tint-deep); }
+.concern-card[data-group] .chev { stroke: var(--tint-deep); opacity: .6; }
+
+.chip[data-group] { background: var(--tint); border-color: var(--tint-line); color: var(--tint-deep); }
+.chip[data-group]:hover { border-color: var(--tint-deep); }
+.chip[data-group][aria-pressed="true"] { background: var(--tint-deep); border-color: var(--tint-deep); color: #fff; }
+
+.result-head[data-group] .ci { background: var(--tint); }
+.result-head[data-group] .concern-icon { stroke: var(--tint-deep); }
+.result-head[data-group] .tag { background: var(--tint); color: var(--tint-deep); }
+.result-head[data-group] ~ .result-card h2::before { background: var(--tint-deep); }
+.result-head[data-group] ~ .card-doctor h2::before { background: var(--urgent); }
+
+/* Pill shapes */
+.btn { border-radius: 999px; }
+.age-btn { border-radius: 999px; }
+.field { border-radius: 20px; }
+.panel { border-radius: 26px; }
+.card { border-radius: 20px; }
+.btn-primary { box-shadow: 0 6px 14px rgba(94, 140, 134, .28); }
+.btn-primary:disabled { box-shadow: none; }
+.btn-danger { box-shadow: 0 6px 14px rgba(168, 85, 63, .25); }
+.btn-choice { border-radius: 24px; }
+
+/* Tap squish: the same bounce feel as the intro */
+.btn, .chip, .age-btn, .concern-card, .brand, .top-back {
+  transition: transform .35s var(--bounce), background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:not(:disabled):active, .chip:active, .age-btn:active, .concern-card:active, .top-back:active {
+  transform: scale(.95);
+  transition-duration: .08s;
+}
+.concern-card:active { transform: scale(.96); }
+
+/* Top-right Back: always in view on result, routine and helpline screens */
+.top-back {
+  display: inline-flex; align-items: center; gap: .3rem;
+  min-height: var(--tap); padding: 0 1rem .0 .75rem;
+  background: var(--accent); color: #fff; border: 0; border-radius: 999px;
+  font: inherit; font-weight: 750; font-size: .95rem; cursor: pointer;
+  box-shadow: 0 4px 12px rgba(94, 140, 134, .3);
+}
+.top-back:hover { background: var(--accent-deep); }
+.top-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.top-back[hidden] { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .chip, .age-btn, .concern-card, .brand, .top-back { transition: none !important; }
+  .btn:not(:disabled):active, .chip:active, .age-btn:active, .concern-card:active, .top-back:active { transform: none; }
 }

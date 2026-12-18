@@ -16,6 +16,7 @@ window.IS_CORE = {
     ],
     planDaysDefault: 14,
     matching: {
+      areaPenalty: 0.35,
       strongScore: 2.5,
       weakScore: 1.5,
       leadRatio: 0.5,
@@ -62,6 +63,8 @@ window.IS_CORE = {
       id: "q_area",
       text: "Where is your worry mostly?",
       relevantTo: ["1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20"],
+      skipIfArea: true,
+      skipIfTags: ["red_bumps", "pus_bumps", "blackheads", "deep_painful", "flat_dark_marks", "dents_scars", "oily_shiny", "dry_flaky", "dark_velvety", "dark_underarm_neck", "stretch_lines", "eyes_dark", "lips", "smell", "face_puffy", "hairline_thin", "belly", "height_worry", "slouch", "too_thin", "weight_worry", "puberty_changes"],
       options: [
         { label: "My face", add: {}, boost: { "group:Face": 1.5 } },
         { label: "Skin or hair on my body or head", add: {}, boost: { "group:Skin and hair": 1.5 } },
@@ -72,12 +75,14 @@ window.IS_CORE = {
       id: "q_look",
       text: "What does it look or feel like?",
       relevantTo: ["1","5","6","7","8","9","10","11","13","14","15"],
+      skipIfTags: ["red_bumps", "pus_bumps", "blackheads", "deep_painful", "flat_dark_marks", "dents_scars", "oily_shiny", "dry_flaky", "dark_velvety", "dark_underarm_neck", "stretch_lines", "eyes_dark", "lips", "smell", "face_puffy", "hairline_thin", "belly", "height_worry", "slouch", "too_thin", "weight_worry", "puberty_changes"],
       options: [
         { label: "Spots or bumps", add: { red_bumps: 1 } },
         { label: "Dark patches or marks", add: { flat_dark_marks: 1, dark_underarm_neck: 1 } },
         { label: "Dry, rough or oily skin", add: { dry_flaky: 1, oily_shiny: 1 } },
         { label: "Around my eyes or lips", add: { eyes_dark: 1, lips: 1 } },
         { label: "Smell or sweating", add: { smell: 1 } },
+        { label: "Just itchy or sore, nothing much to see", add: { itchy: 1 } },
         { label: "Something else", add: {} }
       ]
     },
@@ -85,6 +90,7 @@ window.IS_CORE = {
       id: "q_eyes_or_lips",
       text: "Which one bothers you more?",
       relevantTo: ["8", "9"],
+      needs: ["eyes_dark", "lips"],
       options: [
         { label: "The skin under my eyes", add: { eyes_dark: 2 } },
         { label: "My lips", add: { lips: 2 } }
@@ -94,6 +100,7 @@ window.IS_CORE = {
       id: "q_belly_or_weight",
       text: "Which sounds closest to you?",
       relevantTo: ["2", "19", "18"],
+      needs: ["belly", "weight_worry", "too_thin"],
       options: [
         { label: "My belly sticks out", add: { belly: 1 } },
         { label: "I feel too big or heavy overall", add: { weight_worry: 1 } },
@@ -105,6 +112,7 @@ window.IS_CORE = {
       id: "q_height_changes",
       text: "Which sounds closest to you?",
       relevantTo: ["3", "20", "12", "17"],
+      needs: ["height_worry", "puberty_changes", "stretch_lines", "slouch"],
       options: [
         { label: "I worry about my height", add: { height_worry: 1 } },
         { label: "My body is changing (voice, chest, periods, body hair)", add: { puberty_changes: 1 } },
@@ -117,6 +125,8 @@ window.IS_CORE = {
       id: "q_dark_spots_type",
       text: "About the dark spots: are they tiny dots inside your pores, or flat patches where pimples used to be?",
       relevantTo: ["1", "5"],
+      needs: ["blackheads", "flat_dark_marks"],
+      skipIfTags: ["blackheads", "flat_dark_marks"],
       options: [
         { label: "Tiny dots inside pores", add: { blackheads: 1 } },
         { label: "Flat patches where pimples were", add: { flat_dark_marks: 1 } },
@@ -127,6 +137,8 @@ window.IS_CORE = {
       id: "q_painful",
       text: "Are any of the bumps deep, painful or full of pus?",
       relevantTo: ["1", "10", "11"],
+      needs: ["red_bumps", "pus_bumps", "deep_painful"],
+      skipIfTags: ["deep_painful"],
       options: [
         { label: "Yes", add: { deep_painful: 1, pus_bumps: 1 } },
         { label: "No", add: {} },
@@ -135,18 +147,23 @@ window.IS_CORE = {
     },
     {
       id: "q_shave",
-      text: "Do the bumps appear where you shave, or soon after you shave?",
+      text: "Did the bumps start after you shaved, waxed or got a haircut there?",
       relevantTo: ["10", "1", "11"],
+      needs: ["red_bumps", "pus_bumps", "bumps_after_shaving"],
+      skipIfTags: ["bumps_after_shaving"],
+      areasAny: ["beard", "neck", "underarm", "limbs", "private", "scalp"],
       options: [
         { label: "Yes", add: { bumps_after_shaving: 2 } },
         { label: "No", add: {}, sub: { "10": 2 } },
-        { label: "I do not shave", add: {}, sub: { "10": 2 } }
+        { label: "No, I do not remove hair there", add: {}, sub: { "10": 2 } }
       ]
     },
     {
       id: "q_location",
       text: "Where is it mostly?",
       relevantTo: ["1", "11", "13", "16"],
+      skipIfArea: true,
+      needs: ["red_bumps", "pus_bumps", "flat_dark_marks", "dark_velvety", "hairline_thin"],
       options: [
         { label: "Face", add: {}, boost: { "group:Face": 1 } },
         { label: "Back, chest or shoulders", add: { back_chest: 2 } },
@@ -158,6 +175,9 @@ window.IS_CORE = {
       id: "q_oily",
       text: "Does your face turn shiny or greasy within a few hours of washing it?",
       relevantTo: ["6", "1"],
+      needs: ["oily_shiny", "red_bumps", "pus_bumps", "blackheads"],
+      skipIfTags: ["oily_shiny"],
+      areasAny: ["face", "beard"],
       options: [
         { label: "Yes", add: { oily_shiny: 2 } },
         { label: "No", add: {}, sub: { "6": 2 } },
@@ -168,6 +188,8 @@ window.IS_CORE = {
       id: "q_dry",
       text: "Does your skin feel tight, rough or flaky?",
       relevantTo: ["7", "6"],
+      needs: ["dry_flaky", "itchy"],
+      skipIfTags: ["dry_flaky"],
       options: [
         { label: "Yes", add: { dry_flaky: 2 } },
         { label: "No", add: {}, sub: { "7": 2 } },
@@ -178,6 +200,8 @@ window.IS_CORE = {
       id: "q_itchy",
       text: "Is the skin itchy?",
       relevantTo: ["7", "10"],
+      needs: ["dry_flaky", "red_bumps", "bumps_after_shaving"],
+      skipIfTags: ["itchy"],
       options: [
         { label: "Yes", add: { itchy: 1 } },
         { label: "No", add: {} }
@@ -187,6 +211,8 @@ window.IS_CORE = {
       id: "q_cream",
       text: "Have you used any lightening, bleaching or toning creams?",
       relevantTo: ["15", "5", "4"],
+      needs: ["flat_dark_marks", "dark_velvety", "using_lightening", "face_puffy"],
+      skipIfTags: ["using_lightening"],
       options: [
         { label: "Yes", add: { using_lightening: 2 } },
         { label: "No", add: {}, sub: { "15": 2 } }
@@ -196,6 +222,8 @@ window.IS_CORE = {
       id: "q_velvety",
       text: "Are the dark patches thick or velvety when you touch them?",
       relevantTo: ["13"],
+      needs: ["dark_underarm_neck", "dark_velvety"],
+      skipIfTags: ["dark_velvety"],
       options: [
         { label: "Yes", add: { dark_velvety: 2 } },
         { label: "No", add: {}, sub: { "13": 1 } },
@@ -206,6 +234,8 @@ window.IS_CORE = {
       id: "q_tight_styles",
       text: "Do you wear tight braids or wigs, or use heat or chemicals on your hair?",
       relevantTo: ["16"],
+      needs: ["hairline_thin", "tight_styles"],
+      skipIfTags: ["tight_styles"],
       options: [
         { label: "Yes", add: { tight_styles: 2 } },
         { label: "No", add: {}, sub: { "16": 1 } }
@@ -215,6 +245,7 @@ window.IS_CORE = {
       id: "q_after_pimples",
       text: "Did the marks show up after pimples healed?",
       relevantTo: ["5", "1"],
+      needs: ["flat_dark_marks", "dents_scars"],
       options: [
         { label: "Yes", add: { flat_dark_marks: 1 } },
         { label: "No", add: {} },
@@ -250,8 +281,37 @@ window.IS_CORE = {
   outOfScopePhrases: [
     "nose", "nose shape", "wide nose", "big nose", "flat nose", "crooked nose", "nose too", "teeth", "tooth", "crooked teeth",
     "ears", "ear", "eyebrows", "eyebrow", "nails", "toenail", "feet", "foot", "knees shape", "legs shape", "bow legs",
-    "bow leg", "longer leg", "leg", "breast size", "penis", "private part", "vagina", "dandruff"
+    "bow leg", "longer leg", "breast size", "penis", "private part", "vagina", "dandruff"
   ],
+  // Body areas the matcher looks for in the text. A concern is only a good fit where it can actually appear.
+  areaWords: {
+    face: ["face", "forehead", "cheek", "temple", "nose"],
+    beard: ["chin", "jaw", "jawline", "beard", "moustache", "mustache", "sideburns", "upper lip"],
+    eyes: ["eye", "eyes", "eyelid", "eyelids"],
+    lips: ["lip", "lips"],
+    scalp: ["scalp", "hairline", "edges", "head", "hair"],
+    neck: ["neck", "nape"],
+    underarm: ["armpit", "armpits", "underarm", "underarms"],
+    back_chest: ["back", "chest", "shoulder", "shoulders", "breast", "breasts"],
+    trunk: ["belly", "belle", "stomach", "tummy", "waist", "hip", "hips", "abdomen"],
+    limbs: ["leg", "legs", "thigh", "thighs", "arm", "arms", "hand", "hands", "finger", "fingers", "foot", "feet", "knee", "knees", "elbow", "elbows", "calf", "ankle", "shin"],
+    private: ["groin", "private part", "pubic", "bikini", "buttocks", "butt", "bum"]
+  },
+  // Where each concern can show up. A concern that is not listed fits any area.
+  concernAreas: {
+    "1": ["face", "beard"],
+    "2": ["trunk"],
+    "4": ["face"],
+    "5": ["face", "beard", "back_chest", "neck", "limbs"],
+    "6": ["face", "beard"],
+    "8": ["eyes", "face"],
+    "9": ["lips"],
+    "10": ["beard", "neck", "underarm", "limbs", "private", "scalp"],
+    "11": ["back_chest"],
+    "12": ["trunk", "limbs", "back_chest"],
+    "13": ["neck", "underarm", "limbs"],
+    "16": ["scalp"]
+  },
   redFlagPhrases: [
     "cannot breathe",
     "can't breathe",
@@ -315,7 +375,9 @@ window.IS_CORE = {
     none: "I could not tell what this is yet. These are some of the worries people ask about most.",
     moreDetail: "A few more words help, such as where it is, what it looks like and how long you have had it.",
     outOfScope: "I do not have information on that yet. I cover skin, hair and body worries such as pimples, dark marks, thinning edges, posture and weight. If it bothers you or hurts, a doctor or pharmacist can help.",
-    skip: "Skip this question"
+    skip: "Skip this question",
+    cantMatch: "I could not match that to anything I cover, and I would rather say so than guess. I cover things like pimples, dark marks, thinning edges, posture and weight. If it itches, hurts or keeps spreading, a doctor or pharmacist can look at it.",
+    areaMismatch: "This usually shows up somewhere else, so I am not sure it fits where you have it."
   },
   nudges: [
     "Day {n} done. Skin changes slowly, so steady days matter.",
